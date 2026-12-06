@@ -8,8 +8,6 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool isLogin = true;
   static const Color navy = Color(0xFF173B63);
-  static const Color screenBlue = Color(0xFF24476A);
-  static const Color teal = Color(0xFF14B8A6);
   @override
   Widget build(BuildContext context) {
     return Scaffold(

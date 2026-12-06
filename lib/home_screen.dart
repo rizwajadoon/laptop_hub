@@ -1,256 +1,424 @@
 import 'package:flutter/material.dart';
+import 'models/laptop.dart';
+import 'models/laptop_repository.dart';
 import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'profile_screen.dart';
 import 'category_laptops_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  static const Color navy = Color(0xFF173B63);
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-  final List<Map<String, String>> laptops = const [
-    {
-      'name': 'MacBook Air',
-      'specs': '8GB RAM | 256GB SSD',
-      'price': 'Rs. 145,000',
-      'image': 'assets/images/L1.jpg',
-      'brand': 'Apple',
-      'ram': '8GB',
-      'storage': '256GB SSD',
-      'processor': 'Apple M1',
-      'condition': 'Used - Excellent',
-      'description':
-          'Lightweight laptop for programming, studies and everyday use.',
-    },
-    {
-      'name': 'Dell Latitude',
-      'specs': '16GB RAM | 512GB SSD',
-      'price': 'Rs. 95,000',
-      'image': 'assets/images/L2.jpg',
-      'brand': 'Dell',
-      'ram': '16GB',
-      'storage': '512GB SSD',
-      'processor': 'Intel Core i5',
-      'condition': 'Used - Good',
-      'description':
-          'A reliable business laptop for office work, university and multitasking.',
-    },
-    {
-      'name': 'HP EliteBook',
-      'specs': '8GB RAM | 256GB SSD',
-      'price': 'Rs. 82,000',
-      'image': 'assets/images/L4.jpg',
-      'brand': 'HP',
-      'ram': '8GB',
-      'storage': '256GB SSD',
-      'processor': 'Intel Core i5',
-      'condition': 'Used - Good',
-      'description':
-          'A practical laptop for students, assignments and everyday tasks.',
-    },
-    {
-      'name': 'Lenovo ThinkPad',
-      'specs': '16GB RAM | 512GB SSD',
-      'price': 'Rs. 105,000',
-      'image': 'assets/images/L5.jpg',
-      'brand': 'Lenovo',
-      'ram': '16GB',
-      'storage': '512GB SSD',
-      'processor': 'Intel Core i7',
-      'condition': 'Used - Excellent',
-      'description':
-          'A productive laptop suitable for software development and office work.',
-    },
-    {
-      'name': 'Acer Aspire',
-      'specs': '8GB RAM | 512GB SSD',
-      'price': 'Rs. 78,000',
-      'image': 'assets/images/L6.jpg',
-      'brand': 'Acer',
-      'ram': '8GB',
-      'storage': '512GB SSD',
-      'processor': 'AMD Ryzen 5',
-      'condition': 'Used - Good',
-      'description':
-          'Great value everyday laptop for home and student use.',
-    },
-    {
-      'name': 'ASUS VivoBook',
-      'specs': '16GB RAM | 512GB SSD',
-      'price': 'Rs. 110,000',
-      'image': 'assets/images/L1.jpg',
-      'brand': 'ASUS',
-      'ram': '16GB',
-      'storage': '512GB SSD',
-      'processor': 'Intel Core i7',
-      'condition': 'Used - Excellent',
-      'description':
-          'Stylish ultra-portable laptop with vivid screen and fast performance.',
-    },
+class _HomeScreenState extends State<HomeScreen> {
+  static const Color navyDark = Color(0xFF0D1B2A);
+  static const Color navy = Color(0xFF173B63);
+  static const Color accentOrange = Color(0xFFFF6B00);
+  static const Color cyanNeon = Color(0xFF00E5FF);
+
+  int _selectedCategoryIndex = 0;
+  int _bottomNavIndex = 0;
+  bool _isGridView = true;
+  String _searchQuery = '';
+
+  final Set<String> _favoriteLaptopNames = {};
+
+  final List<Map<String, dynamic>> _categories = const [
+    {'icon': Icons.stars_rounded, 'title': 'All'},
+    {'icon': Icons.local_fire_department_rounded, 'title': 'Flash Sale'},
+    {'icon': Icons.sports_esports_rounded, 'title': 'Gaming Laptops'},
+    {'icon': Icons.laptop_mac_rounded, 'title': 'MacBooks'},
+    {'icon': Icons.work_rounded, 'title': 'Business'},
+    {'icon': Icons.verified_rounded, 'title': 'Refurbished'},
   ];
+
+  // Shared In-Memory Repository
+  List<Laptop> get _allLaptops => LaptopRepository.laptops;
+
+  List<Laptop> get _filteredLaptops {
+    final selectedCatTitle = _categories[_selectedCategoryIndex]['title'] as String;
+
+    return _allLaptops.where((laptop) {
+      // Category filter match
+      bool matchesCategory = true;
+      if (selectedCatTitle == 'Flash Sale') {
+        matchesCategory = laptop.isFlash;
+      } else if (selectedCatTitle != 'All') {
+        matchesCategory = laptop.category == selectedCatTitle;
+      }
+
+      // Search filter match
+      bool matchesSearch = true;
+      if (_searchQuery.trim().isNotEmpty) {
+        final query = _searchQuery.toLowerCase();
+        final name = laptop.name.toLowerCase();
+        final brand = laptop.brand.toLowerCase();
+        final specs = laptop.specs.toLowerCase();
+        final processor = laptop.processor.toLowerCase();
+        matchesSearch = name.contains(query) ||
+            brand.contains(query) ||
+            specs.contains(query) ||
+            processor.contains(query);
+      }
+
+      return matchesCategory && matchesSearch;
+    }).toList();
+  }
+
+  void _toggleFavorite(String laptopName) {
+    setState(() {
+      if (_favoriteLaptopNames.contains(laptopName)) {
+        _favoriteLaptopNames.remove(laptopName);
+      } else {
+        _favoriteLaptopNames.add(laptopName);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final displayedLaptops = _filteredLaptops;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(68),
-        child: AppBar(
-          centerTitle: false,
-          elevation: 6,
-          shadowColor: const Color(0x40000000),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0D1B2A), Color(0xFF173B63), Color(0xFF1B263B)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+      backgroundColor: const Color(0xFFF3F5F9),
+      body: CustomScrollView(
+        slivers: [
+          // Custom Unique Header Bar
+          SliverToBoxAdapter(
+            child: _buildUniqueHeader(context),
+          ),
+
+          // Content Padding Block
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate(
+                [
+                  const SizedBox(height: 16),
+
+                  // Promotional Hero Showcase Card
+                  _buildPromoHeroBanner(context),
+
+                  const SizedBox(height: 18),
+
+                  // Category Filter Quick Bar Header
+                  _buildCategoryHeaderSection(),
+
+                  const SizedBox(height: 12),
+
+                  // Horizontal Scrollable Category Filter Pills
+                  _buildCategoryChipsRow(),
+
+                  const SizedBox(height: 18),
+
+                  // View Switcher & Result Count Header
+                  _buildResultsActionBar(displayedLaptops.length),
+
+                  const SizedBox(height: 14),
+
+                  // Products Layout (Grid or List view)
+                  if (displayedLaptops.isEmpty)
+                    _buildEmptyState()
+                  else if (_isGridView)
+                    _buildLaptopsGrid(displayedLaptops)
+                  else
+                    _buildLaptopsList(displayedLaptops),
+
+                  const SizedBox(height: 24),
+                ],
               ),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
             ),
           ),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
-          ),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 1.5,
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x1A000000),
+              blurRadius: 10,
+              offset: Offset(0, -3),
+            ),
+          ],
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _bottomNavIndex,
+          onTap: (index) async {
+            if (index == 0) return;
+            setState(() {
+              _bottomNavIndex = index;
+            });
+            if (index == 1) {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CategoryLaptopsScreen(
+                    categoryTitle: 'All',
+                    categoryIcon: '',
                   ),
                 ),
-                child: const Icon(
-                  Icons.laptop_mac_rounded,
-                  color: Colors.cyanAccent,
-                  size: 22,
+              );
+            } else if (index == 2) {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ProfileScreen(),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+              );
+            }
+            if (mounted) {
+              setState(() {
+                _bottomNavIndex = 0;
+              });
+            }
+          },
+          backgroundColor: Colors.white,
+          selectedItemColor: navy,
+          unselectedItemColor: Colors.grey,
+          type: BottomNavigationBarType.fixed,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.category_rounded),
+              label: 'Categories',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 1. UNIQUE HEADER WITH GRADIENT MESH & SEARCH INTEGRATION
+  Widget _buildUniqueHeader(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [navyDark, navy, Color(0xFF1B263B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        MediaQuery.of(context).padding.top + 12,
+        18,
+        22,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Row: Brand Avatar & Action Icons
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'Laptop',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [cyanNeon, accentOrange],
                       ),
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.cyanAccent,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'HUB',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF0D1B2A),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: const BoxDecoration(
+                        color: navyDark,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.laptop_mac_rounded,
+                        color: cyanNeon,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'Laptop',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cyanNeon,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'HUB',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: navyDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Verified Marketplace',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  const Text(
-                    'Marketplace',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w400,
+                ],
+              ),
+
+              // Action Buttons
+              Row(
+                children: [
+                  _headerIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: 'Sell Laptop',
+                    badgeColor: accentOrange,
+                    onPressed: () async {
+                      final scaffoldMessenger = ScaffoldMessenger.of(context);
+                      final newLaptop = await Navigator.push<Laptop>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AddProductScreen(),
+                        ),
+                      );
+                      if (newLaptop != null) {
+                        if (!mounted) return;
+                        setState(() {
+                          _allLaptops.insert(0, newLaptop);
+                        });
+                        scaffoldMessenger.showSnackBar(
+                          SnackBar(
+                            content: Text('${newLaptop.name} added successfully!'),
+                            backgroundColor: const Color(0xFF10B981),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _headerIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Notifications',
+                    hasBadge: true,
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('No new notifications')),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ProfileScreen(),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.white30, width: 1.5),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Color(0xFF24476A),
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ],
           ),
-          actions: [
-            _buildAppBarActionButton(
-              icon: Icons.add_circle_outline_rounded,
-              tooltip: 'Add Product',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const AddProductScreen()),
-                );
-              },
-            ),
-            const SizedBox(width: 6),
-            _buildAppBarActionButton(
-              icon: Icons.person_outline_rounded,
-              tooltip: 'Profile',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                );
-              },
-            ),
-            const SizedBox(width: 6),
-            _buildAppBarActionButton(
-              icon: Icons.notifications_none_rounded,
-              tooltip: 'Notifications',
-              hasBadge: true,
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('No new notifications')),
-                );
-              },
-            ),
-            const SizedBox(width: 12),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          const Text(
-            'Find Your Laptop',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-              color: navy,
-            ),
-          ),
-          const SizedBox(height: 3),
-          const Text(
-            'Buy and sell laptops at the best prices.',
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.black54,
-            ),
-          ),
-          const SizedBox(height: 14),
 
-          // Daraz Style Search Bar
-          Container(
-            height: 52,
-            decoration: BoxDecoration(
+          const SizedBox(height: 18),
+
+          // Dynamic Title Greeting
+          const Text(
+            'Discover Your Next Tech Upgrade',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
               color: Colors.white,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1A173B63),
-                  blurRadius: 16,
-                  offset: Offset(0, 5),
-                ),
-              ],
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Explore certified pre-owned & brand new laptops',
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.white70,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // Floating Glass Search & Scanner Field
+          Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: const Color(0xFFFF6B00).withValues(alpha: 0.5),
-                width: 1.5,
+                color: Colors.white.withValues(alpha: 0.25),
+                width: 1.2,
               ),
             ),
             child: Row(
@@ -258,16 +426,22 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 const Icon(
                   Icons.search_rounded,
-                  color: Color(0xFFFF6B00),
-                  size: 22,
+                  color: cyanNeon,
+                  size: 20,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Search in Laptop Hub (e.g. MacBook, i7)...',
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
+                    },
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: const InputDecoration(
+                      hintText: 'Search laptops (e.g. M1, i7, RTX)...',
                       hintStyle: TextStyle(
-                        color: Color(0xFF94A3B8),
+                        color: Colors.white54,
                         fontSize: 12.5,
                       ),
                       border: InputBorder.none,
@@ -276,331 +450,62 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.qr_code_scanner_rounded,
-                    color: Color(0xFF173B63),
-                    size: 20,
+                if (_searchQuery.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _searchQuery = '';
+                      });
+                    },
+                    child: const Icon(
+                      Icons.cancel,
+                      color: Colors.white60,
+                      size: 18,
+                    ),
                   ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Image / QR Scanner opened'),
-                      ),
-                    );
-                  },
-                ),
+                const SizedBox(width: 6),
                 Container(
-                  margin: const EdgeInsets.all(4),
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  margin: const EdgeInsets.only(right: 4),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFF6B00), Color(0xFFFF8800)],
+                    color: accentOrange,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.tune_rounded,
+                      color: Colors.white,
+                      size: 18,
                     ),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'SEARCH',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Filter options active'),
+                        ),
+                      );
+                    },
+                    constraints: const BoxConstraints(
+                      minWidth: 38,
+                      minHeight: 38,
                     ),
+                    padding: EdgeInsets.zero,
                   ),
                 ),
               ],
             ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Daraz Style Category Quick Bar
-          SizedBox(
-            height: 38,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _buildCategoryPill(context, '🔥', 'Flash Sale', true),
-                _buildCategoryPill(context, '💻', 'Gaming Laptops', false),
-                _buildCategoryPill(context, '🍎', 'MacBooks', false),
-                _buildCategoryPill(context, '💼', 'Business', false),
-                _buildCategoryPill(context, '⚡', 'Refurbished', false),
-                _buildCategoryPill(context, '🎓', 'Student Deals', false),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Daraz Style Promo Banner Card
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF173B63), Color(0xFF0F2027)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33173B63),
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF6B00),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'DARAZ STYLE SALE',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Up to 30% OFF on Top Brands!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Verified used & new laptops with warranty',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.laptop_mac_rounded,
-                    color: Colors.cyanAccent,
-                    size: 38,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Two compact cards in each row
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const spacing = 12.0;
-              final cardWidth = (constraints.maxWidth - spacing) / 2;
-
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: laptops.map((laptop) {
-                  return SizedBox(
-                    width: cardWidth,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0E000000),
-                            blurRadius: 10,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                        border: Border.all(
-                          color: const Color(0xFFE9EEF5),
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Laptop Picture
-                          SizedBox(
-                            height: 110,
-                            width: double.infinity,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Image.asset(
-                                laptop['image']!,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.laptop_mac,
-                                    size: 55,
-                                    color: navy,
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-
-                          // Laptop Details
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  laptop['name']!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF172B4D),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEBF3FA),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    laptop['specs']!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF173B63),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  laptop['price']!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF10B981),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-
-                                // View Button
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 32,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF173B63),
-                                          Color(0xFF24476A),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                LaptopDetailsScreen(
-                                              laptop: laptop,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.transparent,
-                                        shadowColor: Colors.transparent,
-                                        foregroundColor: Colors.white,
-                                        padding: EdgeInsets.zero,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                      ),
-                                      child: const Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            'View Details',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          SizedBox(width: 4),
-                                          Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 13,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              );
-            },
           ),
         ],
       ),
     );
   }
 
-  static Widget _buildAppBarActionButton({
+  Widget _headerIconButton({
     required IconData icon,
     required String tooltip,
     required VoidCallback onPressed,
     bool hasBadge = false,
+    Color? badgeColor,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
         shape: BoxShape.circle,
@@ -612,10 +517,10 @@ class HomeScreen extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           IconButton(
-            icon: Icon(icon, color: Colors.white, size: 20),
+            icon: Icon(icon, color: Colors.white, size: 19),
             tooltip: tooltip,
             onPressed: onPressed,
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             padding: EdgeInsets.zero,
           ),
           if (hasBadge)
@@ -623,10 +528,10 @@ class HomeScreen extends StatelessWidget {
               top: 7,
               right: 7,
               child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: Colors.cyanAccent,
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: badgeColor ?? cyanNeon,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -636,55 +541,952 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildCategoryPill(
-    BuildContext context,
-    String iconStr,
-    String title,
-    bool isSelected,
-  ) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CategoryLaptopsScreen(
-              categoryTitle: title,
-              categoryIcon: iconStr,
+  // 2. PROMOTIONAL ASYMMETRIC BANNER
+  Widget _buildPromoHeroBanner(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [navy, Color(0xFF1E4D7B), navyDark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x25173B63),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Background Tech Glow Pattern Accent
+          Positioned(
+            right: -20,
+            bottom: -20,
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: cyanNeon.withValues(alpha: 0.08),
+              ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [accentOrange, Color(0xFFFF8800)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  color: Colors.white,
+                                  size: 13,
+                                ),
+                                SizedBox(width: 2),
+                                Text(
+                                  'MEGA SALE',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Ends in 06h 45m',
+                            style: TextStyle(
+                              color: cyanNeon,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Up to 30% OFF on Top Laptops!',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Inspected, tested with seller warranty & free shipping',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(
+                        Icons.laptop_mac_rounded,
+                        color: cyanNeon,
+                        size: 34,
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Verified',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. CATEGORY HEADER & ROW
+  Widget _buildCategoryHeaderSection() {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.category_rounded, size: 18, color: navy),
+            SizedBox(width: 6),
+            Text(
+              'Browse Categories',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: navy,
+              ),
+            ),
+          ],
+        ),
+        Text(
+          'Tap to filter',
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.black45,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryChipsRow() {
+    return SizedBox(
+      height: 40,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _categories.length,
+        itemBuilder: (context, index) {
+          final cat = _categories[index];
+          final isSelected = _selectedCategoryIndex == index;
+          final String title = cat['title'] as String;
+          final IconData iconData = cat['icon'] as IconData;
+
+          return GestureDetector(
+            onTap: () {
+              setState(() {
+                _selectedCategoryIndex = index;
+              });
+
+              if (title != 'All' && title != 'Flash Sale') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CategoryLaptopsScreen(
+                      categoryTitle: title,
+                      categoryIcon: '',
+                    ),
+                  ),
+                );
+              }
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? const LinearGradient(
+                        colors: [accentOrange, Color(0xFFFF8800)],
+                      )
+                    : null,
+                color: isSelected ? null : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? accentOrange
+                      : const Color(0xFFE2E8F0),
+                  width: 1.2,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: accentOrange.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ]
+                    : [
+                        const BoxShadow(
+                          color: Color(0x08000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    iconData,
+                    size: 16,
+                    color: isSelected ? Colors.white : accentOrange,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected ? Colors.white : navy,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // 4. ACTION BAR (RESULTS COUNT & VIEW TOGGLE)
+  Widget _buildResultsActionBar(int count) {
+    final title = _categories[_selectedCategoryIndex]['title'] as String;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: navy,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: navy.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$count items',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        // Grid / List View Toggle Switch
+        Container(
+          height: 34,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _isGridView = true;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _isGridView ? navy : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(
+                    Icons.grid_view_rounded,
+                    size: 16,
+                    color: _isGridView ? Colors.white : Colors.black45,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _isGridView = false;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: !_isGridView ? navy : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(
+                    Icons.view_list_rounded,
+                    size: 16,
+                    color: !_isGridView ? Colors.white : Colors.black45,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 5. GRID VIEW OF UNIQUE CARDS (USING GRIDVIEW.BUILDER)
+  Widget _buildLaptopsGrid(List<Laptop> laptops) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: laptops.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 195,
+      ),
+      itemBuilder: (context, index) {
+        final laptop = laptops[index];
+        final isFav = _favoriteLaptopNames.contains(laptop.name);
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0C000000),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+            border: Border.all(
+              color: const Color(0xFFE9EEF5),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Laptop Top Header Image Container
+              Container(
+                height: 78,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F6)],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    // Badge Tag (Left top)
+                    Positioned(
+                      top: 4,
+                      left: 6,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (laptop.isFlash)
+                            Container(
+                              margin: const EdgeInsets.only(right: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
+                                ),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.local_fire_department_rounded,
+                                    color: Colors.white,
+                                    size: 9,
+                                  ),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'FLASH',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 7.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (laptop.badge != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: navyDark.withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                laptop.badge!,
+                                style: const TextStyle(
+                                  color: cyanNeon,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    // Favorite Heart Button (Right top)
+                    Positioned(
+                      top: 4,
+                      right: 6,
+                      child: GestureDetector(
+                        onTap: () => _toggleFavorite(laptop.name),
+                        child: Container(
+                          padding: const EdgeInsets.all(3.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            shape: BoxShape.circle,
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x1A000000),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            isFav
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 14,
+                            color: isFav ? Colors.red : Colors.grey,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Product Image (Larger & Centered, BoxFit.contain)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+                        child: laptop.imageBytes != null
+                            ? Image.memory(
+                                laptop.imageBytes!,
+                                fit: BoxFit.contain,
+                                height: 58,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return const Icon(
+                                    Icons.laptop_mac_rounded,
+                                    size: 40,
+                                    color: navy,
+                                  );
+                                },
+                              )
+                            : Image.asset(
+                                laptop.image,
+                                fit: BoxFit.contain,
+                                height: 58,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return const Icon(
+                                    Icons.laptop_mac_rounded,
+                                    size: 40,
+                                    color: navy,
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Laptop Info (Compact, wrapping content naturally without Expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      laptop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF172B4D),
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEBF3FA),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Text(
+                        laptop.specs,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w600,
+                          color: navy,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+
+                    if (laptop.originalPrice != null) ...[
+                      Row(
+                        children: [
+                          Text(
+                            laptop.originalPrice!,
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              color: Colors.redAccent,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: Colors.redAccent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                              vertical: 0.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF6B00),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const Text(
+                              'SALE',
+                              style: TextStyle(
+                                fontSize: 6,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                    ],
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          laptop.price,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF10B981),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3.5,
+                            vertical: 0.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            laptop.brand,
+                            style: const TextStyle(
+                              fontSize: 7.5,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    // Unique Action Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 24,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [navy, Color(0xFF24476A)],
+                          ),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    LaptopDetailsScreen(laptop: laptop),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'View Details',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(width: 3),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 11,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFF6B00) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFFFF6B00)
-                : const Color(0xFFE2E8F0),
+    );
+  }
+
+  // 6. LIST VIEW FOR ALTERNATIVE LAYOUT (USING LISTVIEW.BUILDER)
+  Widget _buildLaptopsList(List<Laptop> laptops) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: laptops.length,
+      itemBuilder: (context, index) {
+        final laptop = laptops[index];
+        final isFav = _favoriteLaptopNames.contains(laptop.name);
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          boxShadow: isSelected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x33FF6B00),
-                    blurRadius: 8,
-                    offset: Offset(0, 3),
-                  )
-                ]
-              : null,
-        ),
-        child: Center(
-          child: Text(
-            '$iconStr $title',
+          child: Row(
+            children: [
+              // Image Thumbnail
+              Container(
+                width: 110,
+                height: 105,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.horizontal(
+                    left: Radius.circular(16),
+                  ),
+                ),
+                padding: const EdgeInsets.all(8),
+                child: laptop.imageBytes != null
+                    ? Image.memory(
+                        laptop.imageBytes!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.laptop_mac_rounded,
+                            size: 45,
+                            color: navy,
+                          );
+                        },
+                      )
+                    : Image.asset(
+                        laptop.image,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.laptop_mac_rounded,
+                            size: 45,
+                            color: navy,
+                          );
+                        },
+                      ),
+              ),
+
+              // Details Section
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              laptop.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF172B4D),
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () => _toggleFavorite(laptop.name),
+                            child: Icon(
+                              isFav
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              size: 18,
+                              color: isFav ? Colors.red : Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${laptop.brand} • ${laptop.processor}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.black54,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      if (laptop.originalPrice != null)
+                        Row(
+                          children: [
+                            Text(
+                              laptop.originalPrice!,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: Colors.redAccent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF6B00),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'SALE',
+                                style: TextStyle(
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      Text(
+                        laptop.price,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(
+                          height: 28,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      LaptopDetailsScreen(laptop: laptop),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: navy,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            child: const Text(
+                              'View',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // 7. EMPTY SEARCH STATE
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.search_off_rounded,
+            size: 50,
+            color: Colors.black26,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'No Laptops Found',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : const Color(0xFF173B63),
+              color: navy,
             ),
           ),
-        ),
+          const SizedBox(height: 4),
+          const Text(
+            'Try searching for something else or change category',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.black45),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton(
+            onPressed: () {
+              setState(() {
+                _searchQuery = '';
+                _selectedCategoryIndex = 0;
+              });
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: navy,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Clear Filters'),
+          ),
+        ],
       ),
     );
   }

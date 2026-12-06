@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
-import 'home_screen.dart';
 import 'login_screen.dart';
+import 'my_listings_screen.dart';
+import 'home_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -210,7 +211,7 @@ class ProfileScreen extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const HomeScreen(),
+                    builder: (context) => const MyListingsScreen(),
                   ),
                 );
               },

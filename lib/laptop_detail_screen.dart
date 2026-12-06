@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'models/laptop.dart';
 import 'order_confirmation_screen.dart';
 
 class LaptopDetailsScreen extends StatelessWidget {
-  final Map<String, String>? laptop;
+  final Laptop laptop;
 
-  const LaptopDetailsScreen({super.key, this.laptop});
+  const LaptopDetailsScreen({
+    super.key,
+    required this.laptop,
+  });
 
   static const Color navy = Color(0xFF173B63);
 
@@ -12,7 +16,6 @@ class LaptopDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F8),
-
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: AppBar(
@@ -33,7 +36,7 @@ class LaptopDetailsScreen extends StatelessWidget {
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
           ),
           title: Text(
-            laptop != null ? laptop!['name']! : 'Laptop Details',
+            laptop.name,
             style: const TextStyle(
               fontWeight: FontWeight.w900,
               color: Colors.white,
@@ -42,7 +45,6 @@ class LaptopDetailsScreen extends StatelessWidget {
           ),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -56,9 +58,7 @@ class LaptopDetailsScreen extends StatelessWidget {
                 color: navy,
               ),
             ),
-
             const SizedBox(height: 5),
-
             const Text(
               'View details of our featured laptops.',
               style: TextStyle(
@@ -66,72 +66,8 @@ class LaptopDetailsScreen extends StatelessWidget {
                 color: Colors.black54,
               ),
             ),
-
             const SizedBox(height: 16),
-
-            if (laptop != null)
-              LaptopDetailCard(
-                name: laptop!['name'] ?? 'Laptop',
-                image: laptop!['image'] ?? 'assets/images/L1.jpg',
-                price: laptop!['price'] ?? 'Rs. 100,000',
-                brand: laptop!['brand'] ?? 'Standard Brand',
-                ram: laptop!['ram'] ?? '8GB',
-                storage: laptop!['storage'] ?? '256GB SSD',
-                processor: laptop!['processor'] ?? 'Core i5 / M1',
-                condition: laptop!['condition'] ?? 'Used - Good',
-                description: laptop!['description'] ??
-                    'High quality laptop for everyday use.',
-              )
-            else ...[
-              const LaptopDetailCard(
-                name: 'MacBook Air',
-                image: 'assets/images/L1.jpg',
-                price: 'Rs. 145,000',
-                brand: 'Apple',
-                ram: '8GB',
-                storage: '256GB SSD',
-                processor: 'Apple M1',
-                condition: 'Used - Excellent',
-                description:
-                    'Lightweight laptop for programming, studies and everyday use.',
-              ),
-              const LaptopDetailCard(
-                name: 'Dell Latitude',
-                image: 'assets/images/L2.jpg',
-                price: 'Rs. 95,000',
-                brand: 'Dell',
-                ram: '16GB',
-                storage: '512GB SSD',
-                processor: 'Intel Core i5',
-                condition: 'Used - Good',
-                description:
-                    'A reliable business laptop for office work, university and multitasking.',
-              ),
-              const LaptopDetailCard(
-                name: 'HP EliteBook',
-                image: 'assets/images/L4.jpg',
-                price: 'Rs. 82,000',
-                brand: 'HP',
-                ram: '8GB',
-                storage: '256GB SSD',
-                processor: 'Intel Core i5',
-                condition: 'Used - Good',
-                description:
-                    'A practical laptop for students, assignments and everyday tasks.',
-              ),
-              const LaptopDetailCard(
-                name: 'Lenovo ThinkPad',
-                image: 'assets/images/L5.jpg',
-                price: 'Rs. 105,000',
-                brand: 'Lenovo',
-                ram: '16GB',
-                storage: '512GB SSD',
-                processor: 'Intel Core i7',
-                condition: 'Used - Excellent',
-                description:
-                    'A productive laptop suitable for software development and office work.',
-              ),
-            ],
+            LaptopDetailCard(laptop: laptop),
           ],
         ),
       ),
@@ -140,27 +76,11 @@ class LaptopDetailsScreen extends StatelessWidget {
 }
 
 class LaptopDetailCard extends StatelessWidget {
-  final String name;
-  final String image;
-  final String price;
-  final String brand;
-  final String ram;
-  final String storage;
-  final String processor;
-  final String condition;
-  final String description;
+  final Laptop laptop;
 
   const LaptopDetailCard({
     super.key,
-    required this.name,
-    required this.image,
-    required this.price,
-    required this.brand,
-    required this.ram,
-    required this.storage,
-    required this.processor,
-    required this.condition,
-    required this.description,
+    required this.laptop,
   });
 
   static const Color navy = Color(0xFF173B63);
@@ -201,17 +121,29 @@ class LaptopDetailCard extends StatelessWidget {
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Image.asset(
-                        image,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.laptop_mac_rounded,
-                            size: 90,
-                            color: navy,
-                          );
-                        },
-                      ),
+                      child: laptop.imageBytes != null
+                          ? Image.memory(
+                              laptop.imageBytes!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(
+                                  Icons.laptop_mac_rounded,
+                                  size: 90,
+                                  color: navy,
+                                );
+                              },
+                            )
+                          : Image.asset(
+                              laptop.image,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(
+                                  Icons.laptop_mac_rounded,
+                                  size: 90,
+                                  color: navy,
+                                );
+                              },
+                            ),
                     ),
                   ),
                   Positioned(
@@ -227,7 +159,7 @@ class LaptopDetailCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        condition,
+                        laptop.condition,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
@@ -244,10 +176,11 @@ class LaptopDetailCard extends StatelessWidget {
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Text(
-                    name,
+                    laptop.name,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
@@ -255,26 +188,68 @@ class LaptopDetailCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFFA7F3D0),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (laptop.originalPrice != null) ...[
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            laptop.originalPrice!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: Colors.redAccent,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF6B00),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'FLASH SALE',
+                              style: TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                    ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFFA7F3D0),
+                        ),
+                      ),
+                      child: Text(
+                        laptop.price,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    price,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF059669),
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -298,11 +273,11 @@ class LaptopDetailCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            _specificationRow('Brand', brand, Icons.business_rounded),
-            _specificationRow('RAM', ram, Icons.memory_rounded),
-            _specificationRow('Storage', storage, Icons.storage_rounded),
-            _specificationRow('Processor', processor, Icons.speed_rounded),
-            _specificationRow('Condition', condition, Icons.verified_rounded),
+            _specificationRow('Brand', laptop.brand, Icons.business_rounded),
+            _specificationRow('RAM', laptop.ram, Icons.memory_rounded),
+            _specificationRow('Storage', laptop.storage, Icons.storage_rounded),
+            _specificationRow('Processor', laptop.processor, Icons.speed_rounded),
+            _specificationRow('Condition', laptop.condition, Icons.verified_rounded),
 
             const SizedBox(height: 14),
 
@@ -332,7 +307,7 @@ class LaptopDetailCard extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Text(
-                description,
+                laptop.description,
                 style: const TextStyle(
                   fontSize: 13,
                   height: 1.5,
@@ -367,13 +342,7 @@ class LaptopDetailCard extends StatelessWidget {
                       context,
                       MaterialPageRoute(
                         builder: (context) => OrderConfirmationScreen(
-                          name: name,
-                          image: image,
-                          price: price,
-                          brand: brand,
-                          ram: ram,
-                          storage: storage,
-                          condition: condition,
+                          laptop: laptop,
                         ),
                       ),
                     );

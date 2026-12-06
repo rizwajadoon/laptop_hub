@@ -1,7 +1,8 @@
-
 import 'package:flutter/material.dart';
+import 'models/laptop.dart';
 
 class OrderConfirmationScreen extends StatelessWidget {
+  final Laptop? laptop;
   final String name;
   final String image;
   final String price;
@@ -12,6 +13,7 @@ class OrderConfirmationScreen extends StatelessWidget {
 
   const OrderConfirmationScreen({
     super.key,
+    this.laptop,
     this.name = 'MacBook Air',
     this.image = 'assets/images/L1.jpg',
     this.price = 'Rs. 145,000',
@@ -20,6 +22,14 @@ class OrderConfirmationScreen extends StatelessWidget {
     this.storage = '256GB SSD',
     this.condition = 'Used - Excellent',
   });
+
+  String get _name => laptop?.name ?? name;
+  String get _image => laptop?.image ?? image;
+  String get _price => laptop?.price ?? price;
+  String get _brand => laptop?.brand ?? brand;
+  String get _ram => laptop?.ram ?? ram;
+  String get _storage => laptop?.storage ?? storage;
+  String get _condition => laptop?.condition ?? condition;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +138,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.all(10),
                       child: Image.asset(
-                        image,
+                        _image,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
                           return const Icon(
@@ -141,7 +151,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      name,
+                      _name,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
@@ -159,7 +169,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '$brand • $ram RAM • $storage',
+                        '$_brand • $_ram RAM • $_storage',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 12,
@@ -170,7 +180,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      price,
+                      _price,
                       style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
@@ -179,7 +189,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Condition: $condition',
+                      'Condition: $_condition',
                       style: const TextStyle(
                         fontSize: 12,
                         color: Colors.black54,
@@ -213,7 +223,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                 children: [
                   OrderSummaryRow(
                     title: 'Product Price',
-                    amount: price,
+                    amount: _price,
                   ),
                   const Divider(height: 20),
                   const OrderSummaryRow(
@@ -223,7 +233,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                   const Divider(height: 20),
                   OrderSummaryRow(
                     title: 'Total Payable',
-                    amount: price,
+                    amount: _price,
                     bold: true,
                   ),
                 ],
