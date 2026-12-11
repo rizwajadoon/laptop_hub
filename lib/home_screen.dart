@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
+import 'services/user_preferences.dart';
+import 'widgets/laptop_image.dart';
 import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'profile_screen.dart';
 import 'category_laptops_screen.dart';
+import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,13 +39,27 @@ class _HomeScreenState extends State<HomeScreen> {
     {'icon': Icons.verified_rounded, 'title': 'Refurbished'},
   ];
 
-  // Shared In-Memory Repository
-  List<Laptop> get _allLaptops => LaptopRepository.laptops;
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCategoryPreference();
+  }
 
-  List<Laptop> get _filteredLaptops {
-    final selectedCatTitle = _categories[_selectedCategoryIndex]['title'] as String;
+  Future<void> _loadSavedCategoryPreference() async {
+    final savedCategory = await UserPreferences.getLastCategory();
+    final index = _categories.indexWhere((cat) => cat['title'] == savedCategory);
+    if (index != -1 && mounted) {
+      setState(() {
+        _selectedCategoryIndex = index;
+      });
+    }
+  }
 
-    return _allLaptops.where((laptop) {
+  List<Laptop> _filterLaptops(List<Laptop> allLaptops) {
+    final selectedCatTitle =
+        _categories[_selectedCategoryIndex]['title'] as String;
+
+    return allLaptops.where((laptop) {
       // Category filter match
       bool matchesCategory = true;
       if (selectedCatTitle == 'Flash Sale') {
@@ -80,59 +98,140 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final displayedLaptops = _filteredLaptops;
-
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5F9),
-      body: CustomScrollView(
-        slivers: [
-          // Custom Unique Header Bar
-          SliverToBoxAdapter(
-            child: _buildUniqueHeader(context),
-          ),
-
-          // Content Padding Block
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate(
-                [
-                  const SizedBox(height: 16),
-
-                  // Promotional Hero Showcase Card
-                  _buildPromoHeroBanner(context),
-
-                  const SizedBox(height: 18),
-
-                  // Category Filter Quick Bar Header
-                  _buildCategoryHeaderSection(),
-
-                  const SizedBox(height: 12),
-
-                  // Horizontal Scrollable Category Filter Pills
-                  _buildCategoryChipsRow(),
-
-                  const SizedBox(height: 18),
-
-                  // View Switcher & Result Count Header
-                  _buildResultsActionBar(displayedLaptops.length),
-
-                  const SizedBox(height: 14),
-
-                  // Products Layout (Grid or List view)
-                  if (displayedLaptops.isEmpty)
-                    _buildEmptyState()
-                  else if (_isGridView)
-                    _buildLaptopsGrid(displayedLaptops)
-                  else
-                    _buildLaptopsList(displayedLaptops),
-
-                  const SizedBox(height: 24),
+      body: StreamBuilder<List<Laptop>>(
+        stream: LaptopRepository.getLaptopsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: navy),
+                  SizedBox(height: 14),
+                  Text(
+                    'Loading Laptops from Firestore...',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: navy,
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ),
-        ],
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                margin: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0C000000),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 48,
+                      color: Colors.redAccent,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Failed to Load Laptops',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: navy,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Retry Connection'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: navy,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final allLaptops = snapshot.data ?? [];
+          final displayedLaptops = _filterLaptops(allLaptops);
+
+          return CustomScrollView(
+            slivers: [
+              // Custom Unique Header Bar
+              SliverToBoxAdapter(
+                child: _buildUniqueHeader(context),
+              ),
+
+              // Content Padding Block
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(
+                    [
+                      const SizedBox(height: 16),
+
+                      // Promotional Hero Showcase Card
+                      _buildPromoHeroBanner(context),
+
+                      const SizedBox(height: 18),
+
+                      // Category Filter Quick Bar Header
+                      _buildCategoryHeaderSection(),
+
+                      const SizedBox(height: 12),
+
+                      // Horizontal Scrollable Category Filter Pills
+                      _buildCategoryChipsRow(),
+
+                      const SizedBox(height: 18),
+
+                      // View Switcher & Result Count Header
+                      _buildResultsActionBar(displayedLaptops.length),
+
+                      const SizedBox(height: 14),
+
+                      // Products Layout (Grid or List view)
+                      if (displayedLaptops.isEmpty)
+                        _buildEmptyState()
+                      else if (_isGridView)
+                        _buildLaptopsGrid(displayedLaptops)
+                      else
+                        _buildLaptopsList(displayedLaptops),
+
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -323,22 +422,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     tooltip: 'Sell Laptop',
                     badgeColor: accentOrange,
                     onPressed: () async {
-                      final scaffoldMessenger = ScaffoldMessenger.of(context);
-                      final newLaptop = await Navigator.push<Laptop>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AddProductScreen(),
-                        ),
-                      );
-                      if (newLaptop != null) {
-                        if (!mounted) return;
-                        setState(() {
-                          _allLaptops.insert(0, newLaptop);
-                        });
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(
-                            content: Text('${newLaptop.name} added successfully!'),
-                            backgroundColor: const Color(0xFF10B981),
+                      if (FirebaseAuth.instance.currentUser == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please log in to sell a laptop.'),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginScreen(),
+                          ),
+                        );
+                      } else {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AddProductScreen(),
                           ),
                         );
                       }
@@ -733,6 +834,7 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {
                 _selectedCategoryIndex = index;
               });
+              UserPreferences.saveLastCategory(title);
 
               if (title != 'All' && title != 'Flash Sale') {
                 Navigator.push(
@@ -1042,38 +1144,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                        child: laptop.imageBytes != null
-                            ? Image.memory(
-                                laptop.imageBytes!,
-                                fit: BoxFit.contain,
-                                height: 58,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.laptop_mac_rounded,
-                                    size: 40,
-                                    color: navy,
-                                  );
-                                },
-                              )
-                            : Image.asset(
-                                laptop.image,
-                                fit: BoxFit.contain,
-                                height: 58,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.laptop_mac_rounded,
-                                    size: 40,
-                                    color: navy,
-                                  );
-                                },
-                              ),
+                        child: LaptopImageWidget(
+                          imagePath: laptop.image,
+                          imageBytes: laptop.imageBytes,
+                          fit: BoxFit.contain,
+                          height: 58,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
 
-              // Laptop Info (Compact, wrapping content naturally without Expanded)
+              // Laptop Info
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
                 child: Column(
@@ -1184,7 +1267,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     const SizedBox(height: 4),
 
-                    // Unique Action Button
+                    // View Details Button
                     SizedBox(
                       width: double.infinity,
                       height: 24,
@@ -1281,29 +1364,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 padding: const EdgeInsets.all(8),
-                child: laptop.imageBytes != null
-                    ? Image.memory(
-                        laptop.imageBytes!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.laptop_mac_rounded,
-                            size: 45,
-                            color: navy,
-                          );
-                        },
-                      )
-                    : Image.asset(
-                        laptop.image,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.laptop_mac_rounded,
-                            size: 45,
-                            color: navy,
-                          );
-                        },
-                      ),
+                child: LaptopImageWidget(
+                  imagePath: laptop.image,
+                  imageBytes: laptop.imageBytes,
+                  fit: BoxFit.contain,
+                ),
               ),
 
               // Details Section

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'models/laptop.dart';
+import 'models/laptop_repository.dart';
+import 'widgets/laptop_image.dart';
 import 'order_confirmation_screen.dart';
+import 'add_product_screen.dart';
 
 class LaptopDetailsScreen extends StatelessWidget {
   final Laptop laptop;
@@ -12,8 +16,69 @@ class LaptopDetailsScreen extends StatelessWidget {
 
   static const Color navy = Color(0xFF173B63);
 
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Delete Laptop'),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to delete "${laptop.name}"?\n\nThis action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && laptop.id != null) {
+      try {
+        await LaptopRepository.deleteLaptop(laptop.id!);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${laptop.name} deleted successfully.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete laptop: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final isOwner = currentUid != null &&
+        laptop.userId != null &&
+        laptop.userId == currentUid;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F8),
       appBar: PreferredSize(
@@ -43,6 +108,29 @@ class LaptopDetailsScreen extends StatelessWidget {
               letterSpacing: 0.5,
             ),
           ),
+          actions: [
+            if (laptop.id != null && isOwner) ...[
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                tooltip: 'Edit Product',
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AddProductScreen(
+                        laptopToEdit: laptop,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                tooltip: 'Delete Product',
+                onPressed: () => _confirmDelete(context),
+              ),
+            ],
+          ],
         ),
       ),
       body: SingleChildScrollView(
@@ -121,29 +209,12 @@ class LaptopDetailCard extends StatelessWidget {
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
-                      child: laptop.imageBytes != null
-                          ? Image.memory(
-                              laptop.imageBytes!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Icon(
-                                  Icons.laptop_mac_rounded,
-                                  size: 90,
-                                  color: navy,
-                                );
-                              },
-                            )
-                          : Image.asset(
-                              laptop.image,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Icon(
-                                  Icons.laptop_mac_rounded,
-                                  size: 90,
-                                  color: navy,
-                                );
-                              },
-                            ),
+                      child: LaptopImageWidget(
+                        imagePath: laptop.image,
+                        imageBytes: laptop.imageBytes,
+                        fit: BoxFit.contain,
+                        iconSize: 90,
+                      ),
                     ),
                   ),
                   Positioned(

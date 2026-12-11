@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'models/laptop.dart';
+import 'widgets/laptop_image.dart';
 
 class OrderConfirmationScreen extends StatelessWidget {
   final Laptop? laptop;
@@ -137,16 +138,11 @@ class OrderConfirmationScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       padding: const EdgeInsets.all(10),
-                      child: Image.asset(
-                        _image,
+                      child: LaptopImageWidget(
+                        imagePath: _image,
+                        imageBytes: laptop?.imageBytes,
                         fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.laptop_mac_rounded,
-                            size: 80,
-                            color: navy,
-                          );
-                        },
+                        iconSize: 80,
                       ),
                     ),
                     const SizedBox(height: 16),

@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 class Laptop {
+  final String? id;
+  final String? userId;
   final String name;
   final String specs;
   final String? originalPrice;
@@ -18,6 +20,8 @@ class Laptop {
   final String description;
 
   const Laptop({
+    this.id,
+    this.userId,
     required this.name,
     required this.specs,
     this.originalPrice,
@@ -37,6 +41,8 @@ class Laptop {
 
   Map<String, dynamic> toMap() {
     return {
+      if (id != null) 'id': id,
+      if (userId != null) 'userId': userId,
       'name': name,
       'specs': specs,
       'originalPrice': originalPrice,
@@ -48,14 +54,16 @@ class Laptop {
       'processor': processor,
       'condition': condition,
       'category': category,
-      'isFlash': isFlash ? 'true' : 'false',
+      'isFlash': isFlash,
       'badge': badge,
       'description': description,
     };
   }
 
-  factory Laptop.fromMap(Map<String, dynamic> map) {
+  factory Laptop.fromMap(Map<String, dynamic> map, {String? id}) {
     return Laptop(
+      id: id ?? map['id'],
+      userId: map['userId'],
       name: map['name'] ?? '',
       specs: map['specs'] ?? '',
       originalPrice: map['originalPrice'],
@@ -67,9 +75,49 @@ class Laptop {
       processor: map['processor'] ?? '',
       condition: map['condition'] ?? '',
       category: map['category'] ?? '',
-      isFlash: map['isFlash'] == 'true' || map['isFlash'] == true,
+      isFlash: map['isFlash'] == true || map['isFlash'] == 'true',
       badge: map['badge'],
       description: map['description'] ?? '',
+    );
+  }
+
+  Laptop copyWith({
+    String? id,
+    String? userId,
+    String? name,
+    String? specs,
+    String? originalPrice,
+    String? price,
+    String? image,
+    Uint8List? imageBytes,
+    String? brand,
+    String? ram,
+    String? storage,
+    String? processor,
+    String? condition,
+    String? category,
+    bool? isFlash,
+    String? badge,
+    String? description,
+  }) {
+    return Laptop(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      specs: specs ?? this.specs,
+      originalPrice: originalPrice ?? this.originalPrice,
+      price: price ?? this.price,
+      image: image ?? this.image,
+      imageBytes: imageBytes ?? this.imageBytes,
+      brand: brand ?? this.brand,
+      ram: ram ?? this.ram,
+      storage: storage ?? this.storage,
+      processor: processor ?? this.processor,
+      condition: condition ?? this.condition,
+      category: category ?? this.category,
+      isFlash: isFlash ?? this.isFlash,
+      badge: badge ?? this.badge,
+      description: description ?? this.description,
     );
   }
 }

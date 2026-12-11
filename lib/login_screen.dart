@@ -1,13 +1,190 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'home_screen.dart';
+import 'services/user_preferences.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
+
 class _LoginScreenState extends State<LoginScreen> {
   bool isLogin = true;
+  bool isLoading = false;
+  String? _errorMessage;
+
+  final _formKey = GlobalKey<FormState>();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+
   static const Color navy = Color(0xFF173B63);
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleAuth() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final name = _nameController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
+
+    setState(() {
+      _errorMessage = null;
+    });
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter both email and password.';
+      });
+      return;
+    }
+
+    if (!isLogin) {
+      if (name.isEmpty) {
+        setState(() {
+          _errorMessage = 'Please enter your full name.';
+        });
+        return;
+      }
+      if (password.length < 6) {
+        setState(() {
+          _errorMessage = 'Password must be at least 6 characters long.';
+        });
+        return;
+      }
+      if (password != confirmPassword) {
+        setState(() {
+          _errorMessage = 'Passwords do not match.';
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      if (isLogin) {
+        // Firebase Auth Login
+        final credential = await FirebaseAuth.instance
+            .signInWithEmailAndPassword(email: email, password: password);
+
+        if (credential.user != null) {
+          await UserPreferences.saveUserEmail(email);
+          if (credential.user?.displayName != null &&
+              credential.user!.displayName!.isNotEmpty) {
+            await UserPreferences.saveUserName(credential.user!.displayName!);
+          }
+        }
+      } else {
+        // Firebase Auth Sign Up
+        final credential = await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(email: email, password: password);
+
+        if (credential.user != null) {
+          await credential.user?.updateDisplayName(name);
+          await UserPreferences.saveUserName(name);
+          await UserPreferences.saveUserEmail(email);
+        }
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isLogin ? 'Logged in successfully!' : 'Account created successfully!',
+            ),
+            backgroundColor: const Color(0xFF10B981),
+          ),
+        );
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const HomeScreen(),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      debugPrint('FirebaseAuthException [${e.code}]: ${e.message}');
+      String msg = 'Authentication failed. Please try again.';
+      if (e.code == 'user-not-found' ||
+          e.code == 'wrong-password' ||
+          e.code == 'invalid-credential') {
+        msg = 'Invalid email or password.';
+      } else if (e.code == 'email-already-in-use') {
+        msg = 'An account already exists for that email address.';
+      } else if (e.code == 'weak-password') {
+        msg = 'Password should be at least 6 characters long.';
+      } else if (e.code == 'invalid-email') {
+        msg = 'The email address format is invalid.';
+      } else if (e.code == 'operation-not-allowed') {
+        msg =
+            'Email/Password sign-in is disabled in Firebase Console. Please enable Email/Password in Firebase Console > Authentication > Sign-in method.';
+      } else if (e.code == 'network-request-failed') {
+        msg = 'Network error. Please check your internet connection.';
+      } else if (e.message != null && e.message!.trim().isNotEmpty) {
+        msg = e.message!.replaceAll(RegExp(r'[\r\n]+'), ' ');
+      }
+
+      if (mounted) {
+        setState(() {
+          _errorMessage = msg;
+        });
+      }
+    } catch (e) {
+      debugPrint('Auth Error: $e');
+      String msg = e.toString().replaceAll(RegExp(r'[\r\n]+'), ' ');
+      try {
+        final dynamic err = e;
+        if (err.message != null && err.message.toString().trim().isNotEmpty) {
+          msg = err.message.toString().replaceAll(RegExp(r'[\r\n]+'), ' ');
+        }
+      } catch (_) {}
+
+      if (msg == 'Error' ||
+          msg.trim().isEmpty ||
+          msg.contains("Instance of 'Error'")) {
+        msg =
+            'Firebase Auth error: Email/Password sign-in is disabled in Firebase Console (Authentication > Sign-in method). Please enable it.';
+      }
+
+      if (mounted) {
+        setState(() {
+          _errorMessage = msg;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _continueAsGuest() {
+    UserPreferences.saveUserName('Guest User');
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const HomeScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -106,206 +283,250 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(22),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Login and Sign Up Tabs
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        isLogin = true;
-                                      });
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: isLogin
-                                          ? navy
-                                          : Colors.transparent,
-                                      foregroundColor: isLogin
-                                          ? Colors.white
-                                          : navy,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Login',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        isLogin = false;
-                                      });
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: !isLogin
-                                          ? navy
-                                          : Colors.transparent,
-                                      foregroundColor: !isLogin
-                                          ? Colors.white
-                                          : navy,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Sign Up',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-                          Text(
-                            isLogin ? 'Welcome Back!' : 'Create Account',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: navy,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            isLogin
-                                ? 'Login to your account to explore laptops'
-                                : 'Create your Laptop Hub account to start',
-                            style: const TextStyle(
-                              color: Colors.black54,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          // Full Name: Sign Up Only
-                          if (!isLogin) ...[
-                            _buildLoginTextField(
-                              label: 'Full Name',
-                              hint: 'Enter your full name',
-                              icon: Icons.person_outline_rounded,
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          _buildLoginTextField(
-                            label: 'Email Address',
-                            hint: 'Enter your email',
-                            icon: Icons.email_outlined,
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          const SizedBox(height: 14),
-
-                          _buildLoginTextField(
-                            label: 'Password',
-                            hint: 'Enter your password',
-                            icon: Icons.lock_outline_rounded,
-                            obscureText: true,
-                          ),
-                          // Confirm Password: Sign Up Only
-                          if (!isLogin) ...[
-                            const SizedBox(height: 14),
-                            _buildLoginTextField(
-                              label: 'Confirm Password',
-                              hint: 'Confirm your password',
-                              icon: Icons.lock_outline_rounded,
-                              obscureText: true,
-                            ),
-                          ],
-                          // Forgot Password: Login Only
-                          if (isLogin) ...[
-                            const SizedBox(height: 10),
-                            const Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                'Forgot Password?',
-                                style: TextStyle(
-                                  color: navy,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 22),
-                          // Main Button
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: Container(
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Login and Sign Up Tabs
+                            Container(
+                              padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF173B63),
-                                    Color(0xFF24476A),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x29173B63),
-                                    blurRadius: 10,
-                                    offset: Offset(0, 4),
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          isLogin = true;
+                                          _errorMessage = null;
+                                        });
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: isLogin
+                                            ? navy
+                                            : Colors.transparent,
+                                        foregroundColor: isLogin
+                                            ? Colors.white
+                                            : navy,
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Login',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          isLogin = false;
+                                          _errorMessage = null;
+                                        });
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: !isLogin
+                                            ? navy
+                                            : Colors.transparent,
+                                        foregroundColor: !isLogin
+                                            ? Colors.white
+                                            : navy,
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Sign Up',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const HomeScreen(),
-                                    ),
-                                  );
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: Text(
-                                  isLogin ? 'Login' : 'Create Account',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          Center(
-                            child: Text(
-                              isLogin
-                                  ? "Don't have an account? Sign Up above"
-                                  : 'Already have an account? Login above',
-                              textAlign: TextAlign.center,
+                            const SizedBox(height: 22),
+                            Text(
+                              isLogin ? 'Welcome Back!' : 'Create Account',
                               style: const TextStyle(
-                                color: Colors.black45,
-                                fontSize: 12,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: navy,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            Text(
+                              isLogin
+                                  ? 'Login to your account using Firebase Auth'
+                                  : 'Create your Laptop Hub account with Firebase Auth',
+                              style: const TextStyle(
+                                color: Colors.black54,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Full Name: Sign Up Only
+                            if (!isLogin) ...[
+                              _buildLoginTextField(
+                                controller: _nameController,
+                                label: 'Full Name',
+                                hint: 'Enter your full name',
+                                icon: Icons.person_outline_rounded,
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+
+                            _buildLoginTextField(
+                              controller: _emailController,
+                              label: 'Email Address',
+                              hint: 'Enter your email',
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+                            const SizedBox(height: 14),
+
+                            _buildLoginTextField(
+                              controller: _passwordController,
+                              label: 'Password',
+                              hint: 'Enter your password',
+                              icon: Icons.lock_outline_rounded,
+                              obscureText: true,
+                            ),
+
+                            // Confirm Password: Sign Up Only
+                            if (!isLogin) ...[
+                              const SizedBox(height: 14),
+                              _buildLoginTextField(
+                                controller: _confirmPasswordController,
+                                label: 'Confirm Password',
+                                hint: 'Confirm your password',
+                                icon: Icons.lock_outline_rounded,
+                                obscureText: true,
+                              ),
+                            ],
+
+                            // Error Message Banner (Visible directly inside card)
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFEF4444),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: Color(0xFFDC2626),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _errorMessage!,
+                                        style: const TextStyle(
+                                          color: Color(0xFF991B1B),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+
+                            const SizedBox(height: 22),
+
+                            // Main Button
+                            SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF173B63),
+                                      Color(0xFF24476A),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x29173B63),
+                                      blurRadius: 10,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton(
+                                  onPressed: isLoading ? null : _handleAuth,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: isLoading
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : Text(
+                                          isLogin ? 'Login' : 'Create Account',
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Guest Login Option
+                            Center(
+                              child: TextButton(
+                                onPressed: _continueAsGuest,
+                                child: const Text(
+                                  'Continue as Guest',
+                                  style: TextStyle(
+                                    color: navy,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -320,6 +541,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildLoginTextField({
+    required TextEditingController controller,
     required String label,
     required String hint,
     required IconData icon,
@@ -364,6 +586,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
           child: TextField(
+            controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,
             decoration: InputDecoration(

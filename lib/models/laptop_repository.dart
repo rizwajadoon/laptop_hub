@@ -1,8 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'laptop.dart';
 
 class LaptopRepository {
-  static final List<Laptop> laptops = [
-    Laptop(
+  static final CollectionReference<Map<String, dynamic>> _laptopsRef =
+      FirebaseFirestore.instance.collection('laptops');
+
+  // Initial Seed Data used when Firestore collection is empty (userId is null)
+  static final List<Laptop> initialSeedLaptops = [
+    const Laptop(
       name: 'MacBook Air M1',
       specs: '8GB RAM | 256GB SSD',
       originalPrice: 'Rs. 175,000',
@@ -19,7 +25,7 @@ class LaptopRepository {
       description:
           'Lightweight ultra-fast laptop for programming, design, studies and everyday productivity.',
     ),
-    Laptop(
+    const Laptop(
       name: 'Dell Latitude 7420',
       specs: '16GB RAM | 512GB SSD',
       price: 'Rs. 95,000',
@@ -34,7 +40,7 @@ class LaptopRepository {
       description:
           'Reliable enterprise business laptop with durable chassis for office work and multitasking.',
     ),
-    Laptop(
+    const Laptop(
       name: 'ASUS ROG Zephyrus',
       specs: '16GB RAM | 1TB SSD',
       originalPrice: 'Rs. 280,000',
@@ -51,7 +57,7 @@ class LaptopRepository {
       description:
           'High performance gaming beast with 165Hz ROG Nebula display and RGB backlit keyboard.',
     ),
-    Laptop(
+    const Laptop(
       name: 'HP EliteBook 840',
       specs: '8GB RAM | 256GB SSD',
       price: 'Rs. 82,000',
@@ -66,7 +72,7 @@ class LaptopRepository {
       description:
           'Practical premium laptop for university students, office assignments and video calls.',
     ),
-    Laptop(
+    const Laptop(
       name: 'Lenovo ThinkPad X1',
       specs: '16GB RAM | 512GB SSD',
       price: 'Rs. 105,000',
@@ -81,7 +87,7 @@ class LaptopRepository {
       description:
           'Iconic software developer laptop featuring legendary keyboard comfort and privacy shutter.',
     ),
-    Laptop(
+    const Laptop(
       name: 'Acer Aspire 5',
       specs: '8GB RAM | 512GB SSD',
       price: 'Rs. 78,000',
@@ -96,7 +102,7 @@ class LaptopRepository {
       description:
           'Great budget laptop with full HD display for web browsing, streaming and home office.',
     ),
-    Laptop(
+    const Laptop(
       name: 'MacBook Pro M2',
       specs: '16GB RAM | 512GB SSD',
       price: 'Rs. 215,000',
@@ -111,7 +117,7 @@ class LaptopRepository {
       description:
           'Pro workstation laptop with Liquid Retina XDR screen, high graphics power and stellar battery.',
     ),
-    Laptop(
+    const Laptop(
       name: 'MSI Stealth 15',
       specs: '16GB RAM | 512GB SSD',
       originalPrice: 'Rs. 235,000',
@@ -128,7 +134,7 @@ class LaptopRepository {
       description:
           'Sleek thin-and-light gaming notebook built for eSports gaming and high performance computing.',
     ),
-    Laptop(
+    const Laptop(
       name: 'Dell Alienware m15',
       specs: '32GB RAM | 1TB SSD',
       price: 'Rs. 310,000',
@@ -143,7 +149,7 @@ class LaptopRepository {
       description:
           'Premium Alienware gaming chassis with Cryo-tech cooling and ultra-smooth QHD 240Hz screen.',
     ),
-    Laptop(
+    const Laptop(
       name: 'HP ProBook 450',
       specs: '8GB RAM | 256GB SSD',
       price: 'Rs. 68,000',
@@ -158,7 +164,7 @@ class LaptopRepository {
       description:
           'Certified refurbished workhorse laptop for university students and general office use.',
     ),
-    Laptop(
+    const Laptop(
       name: 'Lenovo Legion 5 Pro',
       specs: '32GB RAM | 1TB SSD',
       originalPrice: 'Rs. 330,000',
@@ -175,7 +181,7 @@ class LaptopRepository {
       description:
           'Flagship Lenovo gaming beast featuring Coldfront thermal cooling and TrueStrike keyboard.',
     ),
-    Laptop(
+    const Laptop(
       name: 'ASUS VivoBook Pro',
       specs: '16GB RAM | 512GB SSD',
       price: 'Rs. 110,000',
@@ -190,7 +196,7 @@ class LaptopRepository {
       description:
           'Stylish ultra-portable content creation laptop with vibrant display and snappy performance.',
     ),
-    Laptop(
+    const Laptop(
       name: 'MacBook Pro 16" M3',
       specs: '18GB RAM | 512GB SSD',
       price: 'Rs. 420,000',
@@ -205,7 +211,7 @@ class LaptopRepository {
       description:
           'Ultimate 16-inch workstation MacBook with Liquid Retina XDR screen and massive performance.',
     ),
-    Laptop(
+    const Laptop(
       name: 'MacBook Air M3',
       specs: '16GB RAM | 256GB SSD',
       price: 'Rs. 275,000',
@@ -222,7 +228,90 @@ class LaptopRepository {
     ),
   ];
 
-  static void addLaptop(Laptop laptop) {
-    laptops.insert(0, laptop);
+  /// Populates initial laptops in Firestore if the collection is currently empty
+  static Future<void> seedInitialDataIfEmpty() async {
+    try {
+      final snapshot = await _laptopsRef.limit(1).get();
+      if (snapshot.docs.isEmpty) {
+        debugPrint('Seeding initial laptop data into Firestore...');
+        final batch = FirebaseFirestore.instance.batch();
+        for (final laptop in initialSeedLaptops) {
+          final docRef = _laptopsRef.doc();
+          batch.set(docRef, laptop.toMap());
+        }
+        await batch.commit();
+        debugPrint('Successfully seeded initial laptops into Firestore!');
+      }
+    } catch (e) {
+      debugPrint('Error seeding initial Firestore data: $e');
+    }
+  }
+
+  /// Real-time stream of all public laptops from Firestore
+  static Stream<List<Laptop>> getLaptopsStream() {
+    return _laptopsRef.snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        return Laptop.fromMap(doc.data(), id: doc.id);
+      }).toList();
+    });
+  }
+
+  /// Real-time stream of laptops owned by a specific user (`userId`)
+  static Stream<List<Laptop>> getUserLaptopsStream(String userId) {
+    return _laptopsRef
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        return Laptop.fromMap(doc.data(), id: doc.id);
+      }).toList();
+    });
+  }
+
+  /// Single fetch of laptops from Firestore
+  static Future<List<Laptop>> getLaptops() async {
+    try {
+      final snapshot = await _laptopsRef.get();
+      return snapshot.docs.map((doc) {
+        return Laptop.fromMap(doc.data(), id: doc.id);
+      }).toList();
+    } catch (e) {
+      debugPrint('Error fetching laptops from Firestore: $e');
+      rethrow;
+    }
+  }
+
+  /// Adds a new laptop document to Firestore
+  static Future<String> addLaptop(Laptop laptop) async {
+    try {
+      final docRef = await _laptopsRef.add(laptop.toMap());
+      return docRef.id;
+    } catch (e) {
+      debugPrint('Error adding laptop to Firestore: $e');
+      rethrow;
+    }
+  }
+
+  /// Updates an existing laptop document in Firestore
+  static Future<void> updateLaptop(Laptop laptop) async {
+    if (laptop.id == null || laptop.id!.isEmpty) {
+      throw ArgumentError('Cannot update laptop without a valid document ID.');
+    }
+    try {
+      await _laptopsRef.doc(laptop.id).update(laptop.toMap());
+    } catch (e) {
+      debugPrint('Error updating laptop in Firestore: $e');
+      rethrow;
+    }
+  }
+
+  /// Deletes a laptop document from Firestore
+  static Future<void> deleteLaptop(String docId) async {
+    try {
+      await _laptopsRef.doc(docId).delete();
+    } catch (e) {
+      debugPrint('Error deleting laptop from Firestore: $e');
+      rethrow;
+    }
   }
 }
