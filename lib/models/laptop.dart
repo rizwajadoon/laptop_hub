@@ -3,6 +3,7 @@ import 'dart:typed_data';
 class Laptop {
   final String? id;
   final String? userId;
+  final String? sellerEmail;
   final String name;
   final String specs;
   final String? originalPrice;
@@ -22,6 +23,7 @@ class Laptop {
   const Laptop({
     this.id,
     this.userId,
+    this.sellerEmail,
     required this.name,
     required this.specs,
     this.originalPrice,
@@ -43,6 +45,8 @@ class Laptop {
     return {
       if (id != null) 'id': id,
       if (userId != null) 'userId': userId,
+      if (sellerEmail != null) 'sellerEmail': sellerEmail,
+      'email': sellerEmail ?? '',
       'name': name,
       'specs': specs,
       'originalPrice': originalPrice,
@@ -64,8 +68,9 @@ class Laptop {
     return Laptop(
       id: id ?? map['id'],
       userId: map['userId'],
+      sellerEmail: map['sellerEmail'] ?? map['email'] ?? map['emaik'],
       name: map['name'] ?? '',
-      specs: map['specs'] ?? '',
+      specs: specsFromMap(map),
       originalPrice: map['originalPrice'],
       price: map['price'] ?? '',
       image: map['image'] ?? 'assets/images/L1.jpg',
@@ -81,9 +86,22 @@ class Laptop {
     );
   }
 
+  static String specsFromMap(Map<String, dynamic> map) {
+    if (map['specs'] != null && map['specs'].toString().isNotEmpty) {
+      return map['specs'].toString();
+    }
+    final ram = map['ram'] ?? '';
+    final storage = map['storage'] ?? '';
+    if (ram.isNotEmpty && storage.isNotEmpty) {
+      return '$ram RAM | $storage SSD';
+    }
+    return ram.isNotEmpty ? ram : storage;
+  }
+
   Laptop copyWith({
     String? id,
     String? userId,
+    String? sellerEmail,
     String? name,
     String? specs,
     String? originalPrice,
@@ -103,6 +121,7 @@ class Laptop {
     return Laptop(
       id: id ?? this.id,
       userId: userId ?? this.userId,
+      sellerEmail: sellerEmail ?? this.sellerEmail,
       name: name ?? this.name,
       specs: specs ?? this.specs,
       originalPrice: originalPrice ?? this.originalPrice,

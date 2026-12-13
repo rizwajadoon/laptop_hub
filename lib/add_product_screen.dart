@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -138,19 +139,26 @@ class _AddProductScreenState extends State<AddProductScreen> {
           );
           if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
             imagePath = uploadedUrl;
+          } else {
+            imagePath =
+                'data:image/jpeg;base64,${base64Encode(_selectedImageBytes!)}';
           }
         } catch (storageErr) {
           debugPrint('Firebase Storage Upload Warning: $storageErr');
+          imagePath =
+              'data:image/jpeg;base64,${base64Encode(_selectedImageBytes!)}';
         }
       }
 
       // Preserve original userId on editing, or set currentUser.uid on creation
       final ownerUserId =
           widget.laptopToEdit?.userId ?? currentUserId;
+      final currentUserEmail = FirebaseAuth.instance.currentUser?.email;
 
       final laptopData = Laptop(
         id: widget.laptopToEdit?.id,
         userId: ownerUserId,
+        sellerEmail: widget.laptopToEdit?.sellerEmail ?? currentUserEmail,
         name: nameText,
         brand: brandText,
         price: priceText,

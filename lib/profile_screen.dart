@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
 import 'login_screen.dart';
 import 'my_listings_screen.dart';
 import 'services/user_preferences.dart';
@@ -18,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final TextEditingController _locationController = TextEditingController();
 
   bool _isLoading = true;
+  Uint8List? _profileBytes;
   static const navy = Color(0xFF173B63);
 
   @override
@@ -31,6 +35,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final email = await UserPreferences.getUserEmail();
     final phone = await UserPreferences.getUserPhone();
     final location = await UserPreferences.getUserLocation();
+    final profileImageStr = await UserPreferences.getUserProfileImage();
+
+    Uint8List? loadedBytes;
+    if (profileImageStr != null && profileImageStr.isNotEmpty) {
+      try {
+        final base64Str = profileImageStr.contains(',')
+            ? profileImageStr.split(',').last
+            : profileImageStr;
+        loadedBytes = base64Decode(base64Str);
+      } catch (e) {
+        debugPrint('Error decoding saved profile image: $e');
+      }
+    }
 
     if (mounted) {
       setState(() {
@@ -38,8 +55,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _emailController.text = email;
         _phoneController.text = phone;
         _locationController.text = location;
+        _profileBytes = loadedBytes;
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _pickProfileImage() async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+
+      if (pickedFile != null) {
+        final bytes = await pickedFile.readAsBytes();
+        final base64Str = base64Encode(bytes);
+        await UserPreferences.saveUserProfileImage(base64Str);
+
+        setState(() {
+          _profileBytes = bytes;
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile picture updated successfully!'),
+              backgroundColor: Color(0xFF10B981),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error picking profile image: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to pick profile picture: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -52,7 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Profile details saved to SharedPreferences!'),
+          content: Text('Profile details saved successfully!'),
           backgroundColor: Color(0xFF10B981),
         ),
       );
@@ -111,45 +170,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const SizedBox(height: 10),
 
-                  // Profile Avatar Header
-                  Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: navy,
-                            width: 2,
+                  // Profile Avatar Header (Interactive Upload)
+                  GestureDetector(
+                    onTap: _pickProfileImage,
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          width: 100,
+                          height: 100,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: navy,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 46,
+                            backgroundColor: const Color(0xFFDCE6F1),
+                            child: _profileBytes != null
+                                ? ClipOval(
+                                    child: Image.memory(
+                                      _profileBytes!,
+                                      width: 92,
+                                      height: 92,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.person_rounded,
+                                    size: 55,
+                                    color: navy,
+                                  ),
                           ),
                         ),
-                        child: const CircleAvatar(
-                          radius: 46,
-                          backgroundColor: Color(0xFFDCE6F1),
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 55,
+                        // Camera Edit Badge
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: const BoxDecoration(
                             color: navy,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 4,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 16,
+                            color: Colors.white,
                           ),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
+
+                  GestureDetector(
+                    onTap: _pickProfileImage,
+                    child: const Text(
+                      'Tap to change profile picture',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: navy,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
 
                   const Text(
                     'Your Profile Details',

@@ -119,24 +119,33 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on FirebaseAuthException catch (e) {
       debugPrint('FirebaseAuthException [${e.code}]: ${e.message}');
+      final code = e.code.toLowerCase().replaceAll('auth/', '');
       String msg = 'Authentication failed. Please try again.';
-      if (e.code == 'user-not-found' ||
-          e.code == 'wrong-password' ||
-          e.code == 'invalid-credential') {
+
+      if (code == 'user-not-found' ||
+          code == 'wrong-password' ||
+          code == 'invalid-credential') {
         msg = 'Invalid email or password.';
-      } else if (e.code == 'email-already-in-use') {
+      } else if (code == 'email-already-in-use') {
         msg = 'An account already exists for that email address.';
-      } else if (e.code == 'weak-password') {
-        msg = 'Password should be at least 6 characters long.';
-      } else if (e.code == 'invalid-email') {
+      } else if (code == 'weak-password') {
+        msg = 'Password must be at least 6 characters long.';
+      } else if (code == 'invalid-email') {
         msg = 'The email address format is invalid.';
-      } else if (e.code == 'operation-not-allowed') {
+      } else if (code == 'operation-not-allowed') {
         msg =
             'Email/Password sign-in is disabled in Firebase Console. Please enable Email/Password in Firebase Console > Authentication > Sign-in method.';
-      } else if (e.code == 'network-request-failed') {
+      } else if (code == 'unauthorized-domain') {
+        msg = 'This domain is not authorized in Firebase Console for Auth.';
+      } else if (code == 'network-request-failed') {
         msg = 'Network error. Please check your internet connection.';
-      } else if (e.message != null && e.message!.trim().isNotEmpty) {
+      } else if (e.message != null &&
+          e.message!.trim().isNotEmpty &&
+          e.message!.trim().toLowerCase() != 'error') {
         msg = e.message!.replaceAll(RegExp(r'[\r\n]+'), ' ');
+      } else {
+        msg =
+            'Firebase Auth error ($code): Email/Password sign-in is likely disabled in Firebase Console (Authentication > Sign-in method). Please enable it.';
       }
 
       if (mounted) {
@@ -154,11 +163,13 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } catch (_) {}
 
-      if (msg == 'Error' ||
-          msg.trim().isEmpty ||
-          msg.contains("Instance of 'Error'")) {
+      final lowerMsg = msg.trim().toLowerCase();
+      if (lowerMsg == 'error' ||
+          lowerMsg.isEmpty ||
+          lowerMsg.contains("instance of 'error'") ||
+          lowerMsg.contains('operation-not-allowed')) {
         msg =
-            'Firebase Auth error: Email/Password sign-in is disabled in Firebase Console (Authentication > Sign-in method). Please enable it.';
+            'Firebase Auth error: Email/Password sign-in is disabled in Firebase Console. Please go to Firebase Console > Authentication > Sign-in method and enable Email/Password.';
       }
 
       if (mounted) {

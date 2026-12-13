@@ -6,6 +6,7 @@ class UserPreferences {
   static const String _keyUserPhone = 'user_phone';
   static const String _keyUserLocation = 'user_location';
   static const String _keyLastCategory = 'last_category';
+  static const String _keyUserProfileImage = 'user_profile_image';
 
   static Future<void> saveUserName(String name) async {
     final prefs = await SharedPreferences.getInstance();
@@ -55,5 +56,15 @@ class UserPreferences {
   static Future<String> getLastCategory() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyLastCategory) ?? 'All';
+  }
+
+  static Future<void> saveUserProfileImage(String base64Image) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyUserProfileImage, base64Image);
+  }
+
+  static Future<String?> getUserProfileImage() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyUserProfileImage);
   }
 }
