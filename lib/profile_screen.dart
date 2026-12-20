@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'login_screen.dart';
 import 'favourites_screen.dart';
 import 'my_listings_screen.dart';
+import 'chat_screen.dart';
+import 'info_screens.dart';
 import 'my_orders_screen.dart';
 import 'notifications_screen.dart';
 import 'services/theme_controller.dart';
@@ -469,6 +471,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     },
                   ),
 
+                  _buildOptionCard(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: 'Chats',
+                    subtitle: 'Messages with buyers and sellers',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ChatsListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
                   Card(
                     elevation: 2,
                     margin: const EdgeInsets.only(bottom: 10),
@@ -522,6 +538,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    icon: Icons.help_outline_rounded,
+                    title: 'Help & FAQ',
+                    subtitle: 'Buying, selling, payments and safety',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HelpFaqScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildOptionCard(
+                    icon: Icons.info_outline_rounded,
+                    title: 'About Laptop Hub',
+                    subtitle: 'What this app is and who made it',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AboutScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildOptionCard(
+                    icon: Icons.description_outlined,
+                    title: 'Terms & Privacy',
+                    subtitle: 'Rules, payments and your data',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const TermsPrivacyScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildOptionCard(
                     icon: Icons.logout_rounded,
                     title: 'Logout',
                     subtitle: 'Sign out of your account',
@@ -538,6 +596,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       }
                     },
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  const Center(
+                    child: Text(
+                      'Laptop Hub • Version 1.0.0',
+                      style: TextStyle(color: Colors.black45, fontSize: 12),
+                    ),
                   ),
 
                   const SizedBox(height: 20),

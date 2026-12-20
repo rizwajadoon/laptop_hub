@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _minPrice;
   int? _maxPrice;
   String _conditionFilter = 'All';
+  String _cityFilter = 'All';
   List<String> _recentlyViewedKeys = const [];
 
   final Set<String> _favoriteKeys = {};
@@ -104,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
       minPrice: _minPrice,
       maxPrice: _maxPrice,
       condition: _conditionFilter,
+      city: _cityFilter,
     );
   }
 
@@ -111,7 +113,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _sortOption != 'Recommended' ||
       _minPrice != null ||
       _maxPrice != null ||
-      _conditionFilter != 'All';
+      _conditionFilter != 'All' ||
+      _cityFilter != 'All';
 
   void _clearFilters() {
     setState(() {
@@ -119,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _minPrice = null;
       _maxPrice = null;
       _conditionFilter = 'All';
+      _cityFilter = 'All';
     });
   }
 
@@ -257,8 +261,25 @@ class _HomeScreenState extends State<HomeScreen> {
               : a.toLowerCase().compareTo(b.toLowerCase()),
         );
 
+    // City filter only appears when listings actually carry a city
+    // (sellers add it when posting); seed listings have no city.
+    final cities =
+        <String>{
+          'All',
+          for (final laptop in allLaptops)
+            if ((laptop.location ?? '').trim().isNotEmpty)
+              laptop.location!.trim(),
+        }.toList()..sort(
+          (a, b) => a == 'All'
+              ? -1
+              : b == 'All'
+              ? 1
+              : a.toLowerCase().compareTo(b.toLowerCase()),
+        );
+
     String tempSort = _sortOption;
     String tempCondition = _conditionFilter;
+    String tempCity = _cityFilter;
     final minController = TextEditingController(
       text: _minPrice?.toString() ?? '',
     );
@@ -342,6 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               setSheetState(() {
                                 tempSort = 'Recommended';
                                 tempCondition = 'All';
+                                tempCity = 'All';
                                 minController.clear();
                                 maxController.clear();
                               });
@@ -433,6 +455,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    if (cities.length > 1) ...[
+                      sectionTitle('City'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final city in cities)
+                              ChoiceChip(
+                                label: Text(city),
+                                selected: tempCity == city,
+                                selectedColor: navy,
+                                labelStyle: TextStyle(
+                                  color: tempCity == city
+                                      ? Colors.white
+                                      : navy,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                onSelected: (_) =>
+                                    setSheetState(() => tempCity = city),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                       child: SizedBox(
@@ -455,6 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             setState(() {
                               _sortOption = tempSort;
                               _conditionFilter = tempCondition;
+                              _cityFilter = tempCity;
                               // Swap if the user typed min above max.
                               if (min != null && max != null && min > max) {
                                 _minPrice = max;
@@ -590,7 +639,22 @@ class _HomeScreenState extends State<HomeScreen> {
           final allLaptops = snapshot.data ?? [];
           final displayedLaptops = _filterLaptops(allLaptops);
 
-          return CustomScrollView(
+          return RefreshIndicator(
+            color: navy,
+            onRefresh: () async {
+              // Re-check seed data and force a fresh fetch; the stream
+              // then rebuilds with the latest listings.
+              await LaptopRepository.seedInitialDataIfEmpty();
+              try {
+                await LaptopRepository.getLaptops()
+                    .timeout(const Duration(seconds: 10));
+              } catch (_) {
+                // Stream error state already covers failures.
+              }
+              if (mounted) setState(() {});
+            },
+            child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               // Custom Unique Header Bar
               SliverToBoxAdapter(
@@ -639,6 +703,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+            ),
           );
         },
       ),

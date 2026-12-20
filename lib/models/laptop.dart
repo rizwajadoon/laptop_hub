@@ -4,6 +4,8 @@ class Laptop {
   final String? id;
   final String? userId;
   final String? sellerEmail;
+  final String? sellerPhone;
+  final String? location;
   final String name;
   final String specs;
   final String? originalPrice;
@@ -24,6 +26,8 @@ class Laptop {
     this.id,
     this.userId,
     this.sellerEmail,
+    this.sellerPhone,
+    this.location,
     required this.name,
     required this.specs,
     this.originalPrice,
@@ -47,6 +51,9 @@ class Laptop {
       if (userId != null) 'userId': userId,
       if (sellerEmail != null) 'sellerEmail': sellerEmail,
       'email': sellerEmail ?? '',
+      if (sellerPhone != null && sellerPhone!.isNotEmpty)
+        'sellerPhone': sellerPhone,
+      if (location != null && location!.isNotEmpty) 'location': location,
       'name': name,
       'specs': specs,
       'originalPrice': originalPrice,
@@ -69,6 +76,8 @@ class Laptop {
       id: id ?? map['id'],
       userId: map['userId'],
       sellerEmail: map['sellerEmail'] ?? map['email'] ?? map['emaik'],
+      sellerPhone: map['sellerPhone'] ?? map['phone'],
+      location: map['location'] ?? map['city'],
       name: map['name'] ?? '',
       specs: specsFromMap(map),
       originalPrice: map['originalPrice'],
@@ -102,6 +111,8 @@ class Laptop {
     String? id,
     String? userId,
     String? sellerEmail,
+    String? sellerPhone,
+    String? location,
     String? name,
     String? specs,
     String? originalPrice,
@@ -122,6 +133,8 @@ class Laptop {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       sellerEmail: sellerEmail ?? this.sellerEmail,
+      sellerPhone: sellerPhone ?? this.sellerPhone,
+      location: location ?? this.location,
       name: name ?? this.name,
       specs: specs ?? this.specs,
       originalPrice: originalPrice ?? this.originalPrice,

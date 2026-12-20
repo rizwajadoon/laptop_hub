@@ -14,6 +14,7 @@ class LaptopFilter {
     int? minPrice,
     int? maxPrice,
     String condition = 'All',
+    String city = 'All',
   }) {
     final query = searchQuery.trim().toLowerCase();
 
@@ -31,7 +32,8 @@ class LaptopFilter {
             laptop.name.toLowerCase().contains(query) ||
             laptop.brand.toLowerCase().contains(query) ||
             laptop.specs.toLowerCase().contains(query) ||
-            laptop.processor.toLowerCase().contains(query);
+            laptop.processor.toLowerCase().contains(query) ||
+            (laptop.location ?? '').toLowerCase().contains(query);
       }
 
       final price = priceValue(laptop.price);
@@ -44,10 +46,16 @@ class LaptopFilter {
           laptop.condition.trim().toLowerCase() ==
               condition.trim().toLowerCase();
 
+      final matchesCity =
+          city == 'All' ||
+          (laptop.location ?? '').trim().toLowerCase() ==
+              city.trim().toLowerCase();
+
       return matchesCategory &&
           matchesSearch &&
           matchesPrice &&
-          matchesCondition;
+          matchesCondition &&
+          matchesCity;
     }).toList();
 
     filtered.sort((a, b) {

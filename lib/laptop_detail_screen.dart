@@ -1,9 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'chat_screen.dart';
+import 'login_screen.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
+import 'services/marketplace_logic.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/reviews_section.dart';
 import 'order_confirmation_screen.dart';
 import 'add_product_screen.dart';
 
@@ -185,23 +190,177 @@ class LaptopDetailCard extends StatelessWidget {
     }
   }
 
+  void _snack(BuildContext context, String message, [Color color = navy]) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
+  Future<void> _openChat(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _snack(context, 'Please log in to chat with the seller.',
+          Colors.orange);
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+      return;
+    }
+    final sellerId = laptop.userId?.trim() ?? '';
+    if (sellerId.isEmpty) {
+      _snack(
+        context,
+        'Seller chat is not available for this featured listing. '
+        'Place an order and the seller will contact you.',
+        Colors.orange,
+      );
+      return;
+    }
+    if (sellerId == user.uid) {
+      _snack(context, 'This is your own listing.', Colors.orange);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          laptop: laptop,
+          buyerId: user.uid,
+          sellerId: sellerId,
+          buyerEmail: user.email,
+          sellerEmail: laptop.sellerEmail,
+        ),
+      ),
+    );
+  }
+
   void _contactSeller(BuildContext context, String channel) {
+    final phone = laptop.sellerPhone?.trim() ?? '';
+    if (phone.isNotEmpty) {
+      _copyToClipboard(
+        context,
+        phone,
+        '$channel: seller number copied — $phone',
+      );
+      return;
+    }
     final email = laptop.sellerEmail?.trim() ?? '';
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Seller contact is not available for this listing. Place an order and the seller will contact you.'),
-          backgroundColor: Colors.orange,
-        ),
+      _snack(
+        context,
+        'Seller contact is not available for this listing. '
+        'Place an order and the seller will contact you.',
+        Colors.orange,
       );
       return;
     }
     _copyToClipboard(
       context,
       email,
-      '$channel: seller email copied — $email',
+      'Seller phone is not listed. Email copied — $email',
     );
+  }
+
+  Future<void> _reportListing(BuildContext context) async {
+    const reasons = [
+      'Fake or misleading listing',
+      'Wrong price or bait pricing',
+      'Seller is not responding',
+      'Suspected fraud / advance payment demand',
+      'Inappropriate content',
+      'Other',
+    ];
+    String selected = reasons.first;
+    final detailsController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.flag_outlined, color: Colors.red),
+              SizedBox(width: 8),
+              Expanded(child: Text('Report Listing')),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Why are you reporting this listing?'),
+                const SizedBox(height: 8),
+                for (final reason in reasons)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      selected == reason
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      color: navy,
+                    ),
+                    title: Text(reason, style: const TextStyle(fontSize: 13.5)),
+                    onTap: () => setDialogState(() => selected = reason),
+                  ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: detailsController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    hintText: 'Add details (optional)...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Submit Report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final user = FirebaseAuth.instance.currentUser;
+    try {
+      await FirebaseFirestore.instance.collection('reports').add({
+        'laptopKey': MarketplaceLogic.laptopKey(
+            id: laptop.id, name: laptop.name),
+        'laptopId': laptop.id ?? '',
+        'laptopName': laptop.name,
+        'sellerId': laptop.userId ?? '',
+        'sellerEmail': laptop.sellerEmail ?? '',
+        'reporterId': user?.uid ?? 'guest',
+        'reporterEmail': user?.email ?? '',
+        'reason': selected,
+        'details': detailsController.text.trim(),
+        'status': 'Open',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (context.mounted) {
+        _snack(context,
+            'Report submitted. Thank you for keeping Laptop Hub safe.',
+            const Color(0xFF059669));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        _snack(context,
+            'Report could not be submitted right now: $e', Colors.red);
+      }
+    }
   }
 
   Widget _contactButton(
@@ -469,6 +628,30 @@ class LaptopDetailCard extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+            ],
+            if ((laptop.sellerPhone ?? '').trim().isNotEmpty ||
+                (laptop.location ?? '').trim().isNotEmpty) ...[
+              Row(
+                children: [
+                  if ((laptop.location ?? '').trim().isNotEmpty) ...[
+                    const Icon(Icons.location_on_outlined,
+                        size: 16, color: navy),
+                    const SizedBox(width: 4),
+                    Text(laptop.location!,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Colors.black54)),
+                    const SizedBox(width: 14),
+                  ],
+                  if ((laptop.sellerPhone ?? '').trim().isNotEmpty) ...[
+                    const Icon(Icons.phone_outlined, size: 16, color: navy),
+                    const SizedBox(width: 4),
+                    Text(laptop.sellerPhone!,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Colors.black54)),
+                  ],
+                ],
+              ),
               const SizedBox(height: 10),
             ],
             Row(
@@ -477,7 +660,7 @@ class LaptopDetailCard extends StatelessWidget {
                   context,
                   icon: Icons.chat_bubble_outline_rounded,
                   label: 'Chat',
-                  onPressed: () => _contactSeller(context, 'Chat'),
+                  onPressed: () => _openChat(context),
                 ),
                 const SizedBox(width: 8),
                 _contactButton(
@@ -561,6 +744,23 @@ class LaptopDetailCard extends StatelessWidget {
                 ),
               ),
             ),
+
+            const SizedBox(height: 6),
+
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _reportListing(context),
+                icon: const Icon(Icons.flag_outlined,
+                    size: 17, color: Colors.red),
+                label: const Text('Report Listing',
+                    style: TextStyle(color: Colors.red)),
+              ),
+            ),
+
+            const Divider(height: 28, thickness: 1),
+
+            ReviewsSection(laptop: laptop),
           ],
         ),
       ),

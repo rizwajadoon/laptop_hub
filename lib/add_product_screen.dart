@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
+import 'services/marketplace_logic.dart';
 import 'services/storage_service.dart';
 import 'widgets/laptop_image.dart';
 
@@ -28,6 +29,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final TextEditingController _ramController = TextEditingController();
   final TextEditingController _storageController = TextEditingController();
   final TextEditingController _conditionController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
 
   String _selectedCategory = 'Business';
   bool _isFlashSale = false;
@@ -56,6 +59,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
       _ramController.text = item.ram;
       _storageController.text = item.storage;
       _conditionController.text = item.condition;
+      _phoneController.text = item.sellerPhone ?? '';
+      _cityController.text = item.location ?? '';
       _selectedCategory = _categories.contains(item.category)
           ? item.category
           : _categories.first;
@@ -73,6 +78,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
     _ramController.dispose();
     _storageController.dispose();
     _conditionController.dispose();
+    _phoneController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
@@ -159,6 +166,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
         id: widget.laptopToEdit?.id,
         userId: ownerUserId,
         sellerEmail: widget.laptopToEdit?.sellerEmail ?? currentUserEmail,
+        sellerPhone: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
+        location: _cityController.text.trim().isEmpty
+            ? null
+            : _cityController.text.trim(),
         name: nameText,
         brand: brandText,
         price: priceText,
@@ -465,6 +478,31 @@ class _AddProductScreenState extends State<AddProductScreen> {
                         }
                         return null;
                       },
+                    ),
+                    const SizedBox(height: 16),
+
+                    ProductTextField(
+                      controller: _phoneController,
+                      label: 'Your Phone Number (optional)',
+                      hint: 'e.g. 03001234567 — buyers can call/WhatsApp you',
+                      icon: Icons.phone_outlined,
+                      keyboardType: TextInputType.phone,
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) return null;
+                        if (!MarketplaceLogic.isValidPakistaniMobile(text)) {
+                          return 'Enter a valid mobile number like 03001234567';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    ProductTextField(
+                      controller: _cityController,
+                      label: 'City (optional)',
+                      hint: 'e.g. Lahore, Karachi, Islamabad',
+                      icon: Icons.location_on_outlined,
                     ),
                     const SizedBox(height: 16),
 

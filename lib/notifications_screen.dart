@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'models/order_record.dart';
+import 'services/marketplace_logic.dart';
 import 'widgets/order_card.dart';
 
 /// Order updates for the signed-in user: orders they placed and orders
@@ -53,12 +54,18 @@ class NotificationsScreen extends StatelessWidget {
                     }
                     final items = <({OrderRecord order, String heading})>[
                       for (final o in buyerSnap.data ?? const <OrderRecord>[])
-                        (order: o, heading: 'Your order was placed'),
+                        (
+                          order: o,
+                          heading: MarketplaceLogic.isCancelled(o.status)
+                              ? 'Your order was cancelled'
+                              : 'Your order: ${o.status}'
+                        ),
                       for (final o in sellerSnap.data ?? const <OrderRecord>[])
                         (
                           order: o,
-                          heading:
-                              'New order on your listing${o.buyerName.isEmpty ? '' : ' from ${o.buyerName}'}'
+                          heading: MarketplaceLogic.isCancelled(o.status)
+                              ? 'Order on your listing was cancelled'
+                              : 'New order on your listing${o.buyerName.isEmpty ? '' : ' from ${o.buyerName}'} (${o.status})'
                         ),
                     ]..sort((a, b) =>
                         (b.order.createdAt ?? DateTime(2000))

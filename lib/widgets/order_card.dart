@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/order_record.dart';
+import '../services/marketplace_logic.dart';
 import 'laptop_image.dart';
 
 /// Shared order summary card used by My Orders and Notifications.
@@ -7,7 +8,17 @@ class OrderCard extends StatelessWidget {
   final OrderRecord order;
   final String? heading;
 
-  const OrderCard({super.key, required this.order, this.heading});
+  /// Shows the status timeline and (when cancellable) a Cancel button.
+  final bool showTimeline;
+  final VoidCallback? onCancel;
+
+  const OrderCard({
+    super.key,
+    required this.order,
+    this.heading,
+    this.showTimeline = false,
+    this.onCancel,
+  });
 
   static const Color navy = Color(0xFF173B63);
 
@@ -81,25 +92,129 @@ class OrderCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: MarketplaceLogic.isCancelled(order.status)
+                          ? const Color(0xFFFEF2F2)
+                          : const Color(0xFFECFDF5),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      border: Border.all(
+                        color: MarketplaceLogic.isCancelled(order.status)
+                            ? const Color(0xFFFECACA)
+                            : const Color(0xFFA7F3D0),
+                      ),
                     ),
                     child: Text(
                       order.status,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF059669),
+                        color: MarketplaceLogic.isCancelled(order.status)
+                            ? Colors.red
+                            : const Color(0xFF059669),
                       ),
                     ),
                   ),
+                  if (showTimeline) ...[
+                    const SizedBox(height: 12),
+                    _OrderTimeline(status: order.status),
+                    if (onCancel != null &&
+                        MarketplaceLogic.isCancellable(order.status)) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: onCancel,
+                          icon: const Icon(Icons.cancel_outlined,
+                              size: 17, color: Colors.red),
+                          label: const Text('Cancel Order',
+                              style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(
+                                color: Color(0xFFFECACA), width: 1.5),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Placed → Confirmed → Shipped → Delivered progress timeline.
+class _OrderTimeline extends StatelessWidget {
+  final String status;
+
+  const _OrderTimeline({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MarketplaceLogic.isCancelled(status)) {
+      return const Row(
+        children: [
+          Icon(Icons.cancel_rounded, size: 18, color: Colors.red),
+          SizedBox(width: 6),
+          Text('This order was cancelled.',
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red)),
+        ],
+      );
+    }
+    final current = MarketplaceLogic.orderStatusStep(status);
+    return Row(
+      children: [
+        for (var i = 0; i < MarketplaceLogic.orderSteps.length; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                height: 3,
+                margin: const EdgeInsets.only(bottom: 16),
+                color: i <= current
+                    ? const Color(0xFF14B8A6)
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
+          Column(
+            children: [
+              CircleAvatar(
+                radius: 11,
+                backgroundColor: i <= current
+                    ? const Color(0xFF14B8A6)
+                    : const Color(0xFFE2E8F0),
+                child: Icon(
+                  i < current
+                      ? Icons.check_rounded
+                      : i == current
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.circle_outlined,
+                  size: 13,
+                  color: i <= current ? Colors.white : Colors.grey,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                MarketplaceLogic.orderSteps[i],
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight:
+                      i <= current ? FontWeight.bold : FontWeight.normal,
+                  color: i <= current ? OrderCard.navy : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
