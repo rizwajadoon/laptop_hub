@@ -10,17 +10,28 @@ The application focuses on providing an easy-to-use interface for users who want
 
 ## ✨ Features
 
-- 🔐 User Authentication (Login & Signup)
-- 🏠 Home Screen with Available Laptops
-- 💻 Laptop Listings
-- 🔍 Browse Laptop Categories
-- 📱 Laptop Details Screen
-- ➕ Add New Laptop Listings
+- 🔐 User Authentication (Login & Sign Up with Firebase Auth)
+  - Strong password policy on sign-up: at least 8 characters with uppercase, lowercase, a number and a special character, with a live requirements checklist and strength meter
+  - After registering, the user is signed out and must log in again (the app does not open directly)
+  - Continue with Google and Forgot Password (password reset email)
+  - Continue as Guest
+- 🏠 Home Screen with Available Laptops (grid/list view)
+- 🔍 Search, Categories, Sort (price/name) and Filters (price range + condition)
+- 🕘 Recently Viewed laptops strip on Home
+- ❤️ Favourites (saved on the device, survive restarts)
+- 💻 Laptop Details with seller contact and share
+- ➕ Add New Laptop Listings (Sell)
 - 📋 My Listings
-- 🔔 Notifications Screen
-- 👤 User Profile Management
-- 🛒 Order Confirmation Screen
-- ☁️ Firebase Integration for Data Storage
+- 🛒 Order Confirmation with multiple payment options:
+  - Cash on Delivery / Pay on Meetup
+  - JazzCash and EasyPaisa (mobile account number validation)
+  - Debit/Credit Card — **demo only, no real charge is made** (only the last 4 digits are stored)
+  - Bank Transfer / IBAN
+  - JazzCash, EasyPaisa and Bank payments are recorded as "Pending Verification" (no real payment gateway is integrated)
+- 🧾 My Orders and 🔔 Notifications (order updates from Firestore)
+- 👤 User Profile Management (edit name/details, profile picture)
+- 🌙 Dark Mode toggle (saved on the device)
+- ☁️ Firebase Integration (Auth + Cloud Firestore)
 
 ## 🛠️ Technologies Used
 

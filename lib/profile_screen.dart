@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
+
 import 'login_screen.dart';
 import 'favourites_screen.dart';
 import 'my_listings_screen.dart';
 import 'my_orders_screen.dart';
 import 'notifications_screen.dart';
+import 'services/theme_controller.dart';
 import 'services/user_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -24,6 +27,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final TextEditingController _locationController = TextEditingController();
 
   bool _isLoading = true;
+  final FocusNode _nameFocusNode = FocusNode();
   Uint8List? _profileBytes;
   static const navy = Color(0xFF173B63);
 
@@ -106,6 +110,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _saveProfileData() async {
+    if (_nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your name.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     await UserPreferences.saveUserName(_nameController.text.trim());
     await UserPreferences.saveUserEmail(_emailController.text.trim());
     await UserPreferences.saveUserPhone(_phoneController.text.trim());
@@ -127,13 +140,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _locationController.dispose();
+    _nameFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: AppBar(
@@ -143,7 +156,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           flexibleSpace: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0D1B2A), Color(0xFF173B63), Color(0xFF1B263B)],
+                colors: [
+                  Color(0xFF0D1B2A),
+                  Color(0xFF173B63),
+                  Color(0xFF1B263B),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -164,9 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: navy),
-            )
+          ? const Center(child: CircularProgressIndicator(color: navy))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -185,10 +200,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: navy,
-                              width: 2.5,
-                            ),
+                            border: Border.all(color: navy, width: 2.5),
                           ),
                           child: CircleAvatar(
                             radius: 46,
@@ -247,6 +259,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
 
+                  const SizedBox(height: 14),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _nameController.text.trim().isEmpty
+                              ? 'Your Name'
+                              : _nameController.text.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: navy,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.edit_rounded,
+                          size: 18,
+                          color: navy,
+                        ),
+                        tooltip: 'Edit name',
+                        onPressed: () => _nameFocusNode.requestFocus(),
+                      ),
+                    ],
+                  ),
+                  if (_emailController.text.trim().isNotEmpty)
+                    Text(
+                      _emailController.text.trim(),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black54,
+                      ),
+                    ),
+
                   const SizedBox(height: 16),
 
                   const Text(
@@ -272,6 +323,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: 'Full Name',
                     hint: 'Enter your name',
                     icon: Icons.person_outline_rounded,
+                    focusNode: _nameFocusNode,
+                    onChanged: (_) => setState(() {}),
                   ),
 
                   const SizedBox(height: 14),
@@ -416,6 +469,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     },
                   ),
 
+                  Card(
+                    elevation: 2,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ValueListenableBuilder<ThemeMode>(
+                      valueListenable: ThemeController.mode,
+                      builder: (context, mode, _) {
+                        final dark = mode == ThemeMode.dark;
+                        return SwitchListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          secondary: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: navy.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              dark
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.light_mode_rounded,
+                              color: navy,
+                              size: 22,
+                            ),
+                          ),
+                          title: const Text(
+                            'Dark Mode',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            dark
+                                ? 'Dark theme is on'
+                                : 'Switch to a dark theme',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.black54,
+                            ),
+                          ),
+                          value: dark,
+                          activeThumbColor: navy,
+                          onChanged: (value) => ThemeController.setDark(value),
+                        );
+                      },
+                    ),
+                  ),
+
                   _buildOptionCard(
                     icon: Icons.logout_rounded,
                     title: 'Logout',
@@ -448,6 +553,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String hint,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
+    FocusNode? focusNode,
+    ValueChanged<String>? onChanged,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,6 +596,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: TextField(
             controller: controller,
             keyboardType: keyboardType,
+            focusNode: focusNode,
+            onChanged: onChanged,
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: const TextStyle(
@@ -501,11 +610,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: const Color(0xFFEBF3FA),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  icon,
-                  color: navy,
-                  size: 20,
-                ),
+                child: Icon(icon, color: navy, size: 20),
               ),
               filled: true,
               fillColor: Colors.white,
@@ -519,10 +624,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: navy,
-                  width: 1.5,
-                ),
+                borderSide: const BorderSide(color: navy, width: 1.5),
               ),
             ),
           ),
@@ -541,13 +643,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Card(
       elevation: 2,
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: ListTile(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(

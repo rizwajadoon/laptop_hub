@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
+import 'services/laptop_filter.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
 import 'laptop_detail_screen.dart';
@@ -30,6 +32,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isGridView = true;
   String _searchQuery = '';
   String _sortOption = 'Recommended';
+  int? _minPrice;
+  int? _maxPrice;
+  String _conditionFilter = 'All';
+  List<String> _recentlyViewedKeys = const [];
 
   final Set<String> _favoriteKeys = {};
 
@@ -47,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadSavedCategoryPreference();
     _loadFavourites();
+    _loadRecentlyViewed();
   }
 
   Future<void> _loadFavourites() async {
@@ -60,6 +67,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadRecentlyViewed() async {
+    final recent = await UserPreferences.getRecentlyViewed();
+    if (mounted) {
+      setState(() {
+        _recentlyViewedKeys = recent;
+      });
+    }
+  }
+
   static String _favouriteKey(Laptop laptop) =>
       (laptop.id != null && laptop.id!.isNotEmpty) ? laptop.id! : laptop.name;
 
@@ -67,12 +83,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _favoriteKeys.contains(_favouriteKey(laptop)) ||
       _favoriteKeys.contains(laptop.name);
 
-  static int _priceValue(String price) =>
-      int.tryParse(price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
   Future<void> _loadSavedCategoryPreference() async {
     final savedCategory = await UserPreferences.getLastCategory();
-    final index = _categories.indexWhere((cat) => cat['title'] == savedCategory);
+    final index = _categories.indexWhere(
+      (cat) => cat['title'] == savedCategory,
+    );
     if (index != -1 && mounted) {
       setState(() {
         _selectedCategoryIndex = index;
@@ -81,109 +96,404 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Laptop> _filterLaptops(List<Laptop> allLaptops) {
-    final selectedCatTitle =
-        _categories[_selectedCategoryIndex]['title'] as String;
-
-    return allLaptops.where((laptop) {
-      // Category filter match
-      bool matchesCategory = true;
-      if (selectedCatTitle == 'Flash Sale') {
-        matchesCategory = laptop.isFlash;
-      } else if (selectedCatTitle != 'All') {
-        matchesCategory = laptop.category == selectedCatTitle;
-      }
-
-      // Search filter match
-      bool matchesSearch = true;
-      if (_searchQuery.trim().isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        final name = laptop.name.toLowerCase();
-        final brand = laptop.brand.toLowerCase();
-        final specs = laptop.specs.toLowerCase();
-        final processor = laptop.processor.toLowerCase();
-        matchesSearch = name.contains(query) ||
-            brand.contains(query) ||
-            specs.contains(query) ||
-            processor.contains(query);
-      }
-
-      return matchesCategory && matchesSearch;
-    }).toList()
-      ..sort((a, b) {
-        switch (_sortOption) {
-          case 'Price: Low to High':
-            return _priceValue(a.price).compareTo(_priceValue(b.price));
-          case 'Price: High to Low':
-            return _priceValue(b.price).compareTo(_priceValue(a.price));
-          case 'Name A-Z':
-            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-          default:
-            return 0;
-        }
-      });
+    return LaptopFilter.apply(
+      allLaptops,
+      searchQuery: _searchQuery,
+      category: _categories[_selectedCategoryIndex]['title'] as String,
+      sortOption: _sortOption,
+      minPrice: _minPrice,
+      maxPrice: _maxPrice,
+      condition: _conditionFilter,
+    );
   }
 
-  void _showSortSheet() {
-    const options = [
+  bool get _hasActiveFilters =>
+      _sortOption != 'Recommended' ||
+      _minPrice != null ||
+      _maxPrice != null ||
+      _conditionFilter != 'All';
+
+  void _clearFilters() {
+    setState(() {
+      _sortOption = 'Recommended';
+      _minPrice = null;
+      _maxPrice = null;
+      _conditionFilter = 'All';
+    });
+  }
+
+  Future<void> _openDetail(Laptop laptop) async {
+    await UserPreferences.addRecentlyViewed(_favouriteKey(laptop));
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LaptopDetailsScreen(laptop: laptop),
+      ),
+    );
+    await _loadRecentlyViewed();
+  }
+
+  Widget _buildRecentlyViewed(List<Laptop> allLaptops) {
+    final byKey = <String, Laptop>{
+      for (final laptop in allLaptops) _favouriteKey(laptop): laptop,
+      for (final laptop in allLaptops) laptop.name: laptop,
+    };
+    final recent = <Laptop>[];
+    final seen = <String>{};
+    for (final key in _recentlyViewedKeys) {
+      final laptop = byKey[key];
+      if (laptop != null && seen.add(_favouriteKey(laptop))) {
+        recent.add(laptop);
+      }
+    }
+    if (recent.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.history_rounded, size: 18, color: navy),
+            SizedBox(width: 6),
+            Text(
+              'Recently Viewed',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: navy,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 118,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: recent.length,
+            itemBuilder: (context, index) {
+              final laptop = recent[index];
+              return GestureDetector(
+                onTap: () => _openDetail(laptop),
+                child: Container(
+                  width: 128,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE9EEF5)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0C000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: LaptopImageWidget(
+                          imagePath: laptop.image,
+                          imageBytes: laptop.imageBytes,
+                          fit: BoxFit.contain,
+                          height: 46,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        laptop.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF172B4D),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        laptop.price,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+
+  void _showSortSheet(List<Laptop> allLaptops) {
+    const sortOptions = [
       'Recommended',
       'Price: Low to High',
       'Price: High to Low',
       'Name A-Z',
     ];
+    final conditions =
+        <String>{
+          'All',
+          for (final laptop in allLaptops)
+            if (laptop.condition.trim().isNotEmpty) laptop.condition.trim(),
+        }.toList()..sort(
+          (a, b) => a == 'All'
+              ? -1
+              : b == 'All'
+              ? 1
+              : a.toLowerCase().compareTo(b.toLowerCase()),
+        );
+
+    String tempSort = _sortOption;
+    String tempCondition = _conditionFilter;
+    final minController = TextEditingController(
+      text: _minPrice?.toString() ?? '',
+    );
+    final maxController = TextEditingController(
+      text: _maxPrice?.toString() ?? '',
+    );
+
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Sort Laptops',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: navy,
-                    ),
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            Widget sectionTitle(String title) => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: navy,
                   ),
                 ),
               ),
-              for (final option in options)
-                ListTile(
-                  leading: Icon(
-                    _sortOption == option
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    color: navy,
-                  ),
-                  title: Text(
-                    option,
-                    style: TextStyle(
-                      fontWeight: _sortOption == option
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: navy,
+            );
+
+            Widget priceField(TextEditingController controller, String label) {
+              return Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: label,
+                    prefixText: 'Rs. ',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
                     ),
                   ),
-                  onTap: () {
-                    setState(() {
-                      _sortOption = option;
-                    });
-                    Navigator.pop(sheetContext);
-                  },
                 ),
-              const SizedBox(height: 10),
-            ],
-          ),
+              );
+            }
+
+            void setRange(int? min, int? max) {
+              setSheetState(() {
+                minController.text = min?.toString() ?? '';
+                maxController.text = max?.toString() ?? '';
+              });
+            }
+
+            return SafeArea(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Sort & Filters',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: navy,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setSheetState(() {
+                                tempSort = 'Recommended';
+                                tempCondition = 'All';
+                                minController.clear();
+                                maxController.clear();
+                              });
+                            },
+                            child: const Text('Clear all'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    sectionTitle('Sort by'),
+                    for (final option in sortOptions)
+                      ListTile(
+                        dense: true,
+                        leading: Icon(
+                          tempSort == option
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
+                          color: navy,
+                        ),
+                        title: Text(
+                          option,
+                          style: TextStyle(
+                            fontWeight: tempSort == option
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: navy,
+                          ),
+                        ),
+                        onTap: () => setSheetState(() => tempSort = option),
+                      ),
+                    sectionTitle('Price range'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          priceField(minController, 'Min price'),
+                          const SizedBox(width: 12),
+                          priceField(maxController, 'Max price'),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ActionChip(
+                            label: const Text('Under Rs. 50,000'),
+                            onPressed: () => setRange(null, 50000),
+                          ),
+                          ActionChip(
+                            label: const Text('Rs. 50,000 - 100,000'),
+                            onPressed: () => setRange(50000, 100000),
+                          ),
+                          ActionChip(
+                            label: const Text('Rs. 100,000 - 200,000'),
+                            onPressed: () => setRange(100000, 200000),
+                          ),
+                          ActionChip(
+                            label: const Text('Above Rs. 200,000'),
+                            onPressed: () => setRange(200000, null),
+                          ),
+                        ],
+                      ),
+                    ),
+                    sectionTitle('Condition'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final condition in conditions)
+                            ChoiceChip(
+                              label: Text(condition),
+                              selected: tempCondition == condition,
+                              selectedColor: navy,
+                              labelStyle: TextStyle(
+                                color: tempCondition == condition
+                                    ? Colors.white
+                                    : navy,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              onSelected: (_) => setSheetState(
+                                () => tempCondition = condition,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final min = int.tryParse(
+                              minController.text.replaceAll(
+                                RegExp(r'[^0-9]'),
+                                '',
+                              ),
+                            );
+                            final max = int.tryParse(
+                              maxController.text.replaceAll(
+                                RegExp(r'[^0-9]'),
+                                '',
+                              ),
+                            );
+                            setState(() {
+                              _sortOption = tempSort;
+                              _conditionFilter = tempCondition;
+                              // Swap if the user typed min above max.
+                              if (min != null && max != null && min > max) {
+                                _minPrice = max;
+                                _maxPrice = min;
+                              } else {
+                                _minPrice = min;
+                                _maxPrice = max;
+                              }
+                            });
+                            Navigator.pop(sheetContext);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: navy,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'Apply Filters',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
-    );
+    ).whenComplete(() {
+      minController.dispose();
+      maxController.dispose();
+    });
   }
 
   Future<void> _toggleFavorite(Laptop laptop) async {
@@ -202,7 +512,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F5F9),
       body: StreamBuilder<List<Laptop>>(
         stream: LaptopRepository.getLaptopsStream(),
         builder: (context, snapshot) {
@@ -215,10 +524,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(height: 14),
                   Text(
                     'Loading Laptops from Firestore...',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: navy,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: navy),
                   ),
                 ],
               ),
@@ -234,10 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0C000000),
-                      blurRadius: 10,
-                    ),
+                    BoxShadow(color: Color(0x0C000000), blurRadius: 10),
                   ],
                 ),
                 child: Column(
@@ -261,7 +564,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       '${snapshot.error}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -288,48 +594,48 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               // Custom Unique Header Bar
               SliverToBoxAdapter(
-                child: _buildUniqueHeader(context),
+                child: _buildUniqueHeader(context, allLaptops),
               ),
 
               // Content Padding Block
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverList(
-                  delegate: SliverChildListDelegate(
-                    [
-                      const SizedBox(height: 16),
+                  delegate: SliverChildListDelegate([
+                    const SizedBox(height: 16),
 
-                      // Promotional Hero Showcase Card
-                      _buildPromoHeroBanner(context),
+                    // Promotional Hero Showcase Card
+                    _buildPromoHeroBanner(context),
 
-                      const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                      // Category Filter Quick Bar Header
-                      _buildCategoryHeaderSection(),
+                    _buildRecentlyViewed(allLaptops),
 
-                      const SizedBox(height: 12),
+                    // Category Filter Quick Bar Header
+                    _buildCategoryHeaderSection(),
 
-                      // Horizontal Scrollable Category Filter Pills
-                      _buildCategoryChipsRow(),
+                    const SizedBox(height: 12),
 
-                      const SizedBox(height: 18),
+                    // Horizontal Scrollable Category Filter Pills
+                    _buildCategoryChipsRow(),
 
-                      // View Switcher & Result Count Header
-                      _buildResultsActionBar(displayedLaptops.length),
+                    const SizedBox(height: 18),
 
-                      const SizedBox(height: 14),
+                    // View Switcher & Result Count Header
+                    _buildResultsActionBar(displayedLaptops.length),
 
-                      // Products Layout (Grid or List view)
-                      if (displayedLaptops.isEmpty)
-                        _buildEmptyState()
-                      else if (_isGridView)
-                        _buildLaptopsGrid(displayedLaptops)
-                      else
-                        _buildLaptopsList(displayedLaptops),
+                    const SizedBox(height: 14),
 
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+                    // Products Layout (Grid or List view)
+                    if (displayedLaptops.isEmpty)
+                      _buildEmptyState()
+                    else if (_isGridView)
+                      _buildLaptopsGrid(displayedLaptops)
+                    else
+                      _buildLaptopsList(displayedLaptops),
+
+                    const SizedBox(height: 24),
+                  ]),
                 ),
               ),
             ],
@@ -376,9 +682,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
                 );
               } else {
                 await Navigator.push(
@@ -400,9 +704,7 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (index == 4) {
               await Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const ProfileScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const ProfileScreen()),
               );
             }
             if (mounted) {
@@ -411,7 +713,6 @@ class _HomeScreenState extends State<HomeScreen> {
               });
             }
           },
-          backgroundColor: Colors.white,
           selectedItemColor: navy,
           unselectedItemColor: Colors.grey,
           type: BottomNavigationBarType.fixed,
@@ -443,7 +744,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // 1. UNIQUE HEADER WITH GRADIENT MESH & SEARCH INTEGRATION
-  Widget _buildUniqueHeader(BuildContext context) {
+  Widget _buildUniqueHeader(BuildContext context, List<Laptop> allLaptops) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -651,10 +952,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 4),
           const Text(
             'Explore certified pre-owned & brand new laptops',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white70,
-            ),
+            style: TextStyle(fontSize: 12, color: Colors.white70),
           ),
 
           const SizedBox(height: 16),
@@ -673,11 +971,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               children: [
                 const SizedBox(width: 14),
-                const Icon(
-                  Icons.search_rounded,
-                  color: cyanNeon,
-                  size: 20,
-                ),
+                const Icon(Icons.search_rounded, color: cyanNeon, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
@@ -719,18 +1013,36 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: accentOrange,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.tune_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    onPressed: _showSortSheet,
-                    constraints: const BoxConstraints(
-                      minWidth: 38,
-                      minHeight: 38,
-                    ),
-                    padding: EdgeInsets.zero,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.tune_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        onPressed: () => _showSortSheet(allLaptops),
+                        constraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 38,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                      if (_hasActiveFilters)
+                        Positioned(
+                          top: 5,
+                          right: 5,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF00E5FF),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -752,9 +1064,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
         shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -883,10 +1193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 4),
                       const Text(
                         'Inspected, tested with seller warranty & free shipping',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 11),
                       ),
                     ],
                   ),
@@ -903,11 +1210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: const Column(
                     children: [
-                      Icon(
-                        Icons.laptop_mac_rounded,
-                        color: cyanNeon,
-                        size: 34,
-                      ),
+                      Icon(Icons.laptop_mac_rounded, color: cyanNeon, size: 34),
                       SizedBox(height: 4),
                       Text(
                         'Verified',
@@ -1003,9 +1306,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: isSelected ? null : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected
-                      ? accentOrange
-                      : const Color(0xFFE2E8F0),
+                  color: isSelected ? accentOrange : const Color(0xFFE2E8F0),
                   width: 1.2,
                 ),
                 boxShadow: isSelected
@@ -1103,7 +1404,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   });
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: _isGridView ? navy : Colors.transparent,
                     borderRadius: BorderRadius.circular(7),
@@ -1122,7 +1426,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   });
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: !_isGridView ? navy : Colors.transparent,
                     borderRadius: BorderRadius.circular(7),
@@ -1168,9 +1475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 offset: Offset(0, 4),
               ),
             ],
-            border: Border.all(
-              color: const Color(0xFFE9EEF5),
-            ),
+            border: Border.all(color: const Color(0xFFE9EEF5)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -1206,7 +1511,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
+                                  colors: [
+                                    Color(0xFFFF416C),
+                                    Color(0xFFFF4B2B),
+                                  ],
                                 ),
                                 borderRadius: BorderRadius.circular(4),
                               ),
@@ -1421,15 +1729,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    LaptopDetailsScreen(laptop: laptop),
-                              ),
-                            );
-                          },
+                          onPressed: () => _openDetail(laptop),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
@@ -1450,10 +1750,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               SizedBox(width: 3),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 11,
-                              ),
+                              Icon(Icons.arrow_forward_rounded, size: 11),
                             ],
                           ),
                         ),
@@ -1605,15 +1902,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: SizedBox(
                           height: 28,
                           child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      LaptopDetailsScreen(laptop: laptop),
-                                ),
-                              );
-                            },
+                            onPressed: () => _openDetail(laptop),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: navy,
                               foregroundColor: Colors.white,
@@ -1656,11 +1945,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.search_off_rounded,
-            size: 50,
-            color: Colors.black26,
-          ),
+          const Icon(Icons.search_off_rounded, size: 50, color: Colors.black26),
           const SizedBox(height: 12),
           const Text(
             'No Laptops Found',
@@ -1683,6 +1968,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _searchQuery = '';
                 _selectedCategoryIndex = 0;
               });
+              _clearFilters();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: navy,

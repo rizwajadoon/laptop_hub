@@ -449,7 +449,7 @@ class LaptopDetailCard extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // Seller contact actions (OLX style)
+            // Seller contact actions
             if (laptop.sellerEmail != null &&
                 laptop.sellerEmail!.trim().isNotEmpty) ...[
               Row(

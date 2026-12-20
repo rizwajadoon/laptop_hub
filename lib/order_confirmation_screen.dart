@@ -707,7 +707,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
 
                     const SizedBox(height: 16),
 
-                    // OLX-style safety tips
+                    // Safety tips for buyers
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
@@ -725,7 +725,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                   color: Color(0xFFD97706), size: 20),
                               SizedBox(width: 8),
                               Text(
-                                'Stay Safe — OLX Style Tips',
+                                'Stay Safe — Laptop Hub Tips',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF92400E),

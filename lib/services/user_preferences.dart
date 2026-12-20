@@ -8,6 +8,8 @@ class UserPreferences {
   static const String _keyLastCategory = 'last_category';
   static const String _keyUserProfileImage = 'user_profile_image';
   static const String _keyFavouriteLaptops = 'favourite_laptops';
+  static const String _keyDarkMode = 'dark_mode';
+  static const String _keyRecentlyViewed = 'recently_viewed_laptops';
 
   static Future<void> saveUserName(String name) async {
     final prefs = await SharedPreferences.getInstance();
@@ -79,5 +81,32 @@ class UserPreferences {
   static Future<void> saveFavouriteLaptops(Set<String> favourites) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_keyFavouriteLaptops, favourites.toList());
+  }
+
+  /// Dark mode on/off, applied app-wide via MaterialApp.themeMode.
+  static Future<bool> getDarkMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyDarkMode) ?? false;
+  }
+
+  static Future<void> saveDarkMode(bool dark) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDarkMode, dark);
+  }
+
+  /// Recently viewed laptop keys (document id when available, otherwise
+  /// name), most recent first, capped at 10.
+  static Future<List<String>> getRecentlyViewed() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_keyRecentlyViewed) ?? const [];
+  }
+
+  static Future<void> addRecentlyViewed(String key) async {
+    if (key.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final recent = prefs.getStringList(_keyRecentlyViewed) ?? <String>[];
+    recent.remove(key);
+    recent.insert(0, key);
+    await prefs.setStringList(_keyRecentlyViewed, recent.take(10).toList());
   }
 }
