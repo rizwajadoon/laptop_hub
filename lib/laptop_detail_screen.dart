@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
@@ -172,6 +173,65 @@ class LaptopDetailCard extends StatelessWidget {
   });
 
   static const Color navy = Color(0xFF173B63);
+
+
+  Future<void> _copyToClipboard(
+      BuildContext context, String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: navy),
+      );
+    }
+  }
+
+  void _contactSeller(BuildContext context, String channel) {
+    final email = laptop.sellerEmail?.trim() ?? '';
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Seller contact is not available for this listing. Place an order and the seller will contact you.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+    _copyToClipboard(
+      context,
+      email,
+      '$channel: seller email copied — $email',
+    );
+  }
+
+  Widget _contactButton(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 17, color: navy),
+        label: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.bold,
+            color: navy,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +448,67 @@ class LaptopDetailCard extends StatelessWidget {
             ),
 
             const SizedBox(height: 18),
+
+            // Seller contact actions (OLX style)
+            if (laptop.sellerEmail != null &&
+                laptop.sellerEmail!.trim().isNotEmpty) ...[
+              Row(
+                children: [
+                  const Icon(Icons.storefront_outlined,
+                      size: 18, color: navy),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Seller: ${laptop.sellerEmail}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: navy,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              children: [
+                _contactButton(
+                  context,
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Chat',
+                  onPressed: () => _contactSeller(context, 'Chat'),
+                ),
+                const SizedBox(width: 8),
+                _contactButton(
+                  context,
+                  icon: Icons.call_outlined,
+                  label: 'Call',
+                  onPressed: () => _contactSeller(context, 'Call'),
+                ),
+                const SizedBox(width: 8),
+                _contactButton(
+                  context,
+                  icon: Icons.message_outlined,
+                  label: 'WhatsApp',
+                  onPressed: () => _contactSeller(context, 'WhatsApp'),
+                ),
+                const SizedBox(width: 8),
+                _contactButton(
+                  context,
+                  icon: Icons.share_outlined,
+                  label: 'Share',
+                  onPressed: () => _copyToClipboard(
+                    context,
+                    '${laptop.name} — ${laptop.price} on Laptop Hub\n'
+                        '${laptop.specs} • ${laptop.condition}',
+                    'Listing copied — paste it anywhere to share.',
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
 
             // Place Order Gradient Button
             SizedBox(

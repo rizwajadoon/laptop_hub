@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'models/laptop.dart';
+import 'services/payment_validation.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
 
@@ -38,8 +40,14 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _cityController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
+  final TextEditingController _walletController = TextEditingController();
+  final TextEditingController _cardNumberController = TextEditingController();
+  final TextEditingController _cardExpiryController = TextEditingController();
+  final TextEditingController _cardCvvController = TextEditingController();
+  final TextEditingController _bankAccountController =
+      TextEditingController();
 
-  String _selectedPaymentMethod = 'Cash on Delivery (COD)';
+  String _selectedPaymentMethod = 'Cash on Delivery / Pay on Meetup';
   bool _isSubmitting = false;
 
   static const Color navy = Color(0xFF173B63);
@@ -78,7 +86,24 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
     _phoneController.dispose();
     _cityController.dispose();
     _addressController.dispose();
+    _walletController.dispose();
+    _cardNumberController.dispose();
+    _cardExpiryController.dispose();
+    _cardCvvController.dispose();
+    _bankAccountController.dispose();
     super.dispose();
+  }
+
+  bool get _isWallet =>
+      _selectedPaymentMethod == 'JazzCash' ||
+      _selectedPaymentMethod == 'EasyPaisa';
+  bool get _isCard => _selectedPaymentMethod == 'Debit / Credit Card';
+  bool get _isBank => _selectedPaymentMethod == 'Bank Transfer';
+
+  String get _paymentStatus {
+    if (_isCard) return 'Paid (Demo)';
+    if (_isWallet || _isBank) return 'Pending Verification';
+    return 'Pending';
   }
 
   Future<void> _placeOrder() async {
@@ -112,6 +137,17 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
         'buyerCity': buyerCity,
         'buyerAddress': buyerAddress,
         'paymentMethod': _selectedPaymentMethod,
+        'paymentStatus': _paymentStatus,
+        // Wallet/bank account the buyer paid from (never full card details).
+        if (_isWallet)
+          'paymentAccount':
+              PaymentValidation.normalizeMobile(_walletController.text),
+        if (_isBank) 'paymentAccount': _bankAccountController.text.trim(),
+        // Only the last 4 digits are stored; full number and CVV never leave
+        // this screen.
+        if (_isCard)
+          'cardLast4':
+              PaymentValidation.cardLast4(_cardNumberController.text),
         'status': 'Confirmed',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -215,7 +251,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                     style: const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                   Text(
-                    'Payment: $_selectedPaymentMethod',
+                    'Payment: $_selectedPaymentMethod ($_paymentStatus)',
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF059669),
@@ -523,24 +559,191 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                       child: Column(
                         children: [
                           _paymentOptionTile(
-                            title: 'Cash on Delivery (COD)',
-                            subtitle: 'Pay with cash upon delivery to your doorstep',
+                            title: 'Cash on Delivery / Pay on Meetup',
+                            subtitle:
+                                'Check the laptop first, then pay cash in hand',
                             icon: Icons.payments_outlined,
-                            value: 'Cash on Delivery (COD)',
+                            value: 'Cash on Delivery / Pay on Meetup',
                           ),
                           const Divider(height: 1),
                           _paymentOptionTile(
-                            title: 'JazzCash / EasyPaisa',
-                            subtitle: 'Pay securely via mobile wallet',
+                            title: 'JazzCash',
+                            subtitle: 'Pay via JazzCash mobile account',
                             icon: Icons.account_balance_wallet_outlined,
-                            value: 'JazzCash / EasyPaisa',
+                            value: 'JazzCash',
                           ),
+                          if (_selectedPaymentMethod == 'JazzCash')
+                            _paymentDetailField(
+                              controller: _walletController,
+                              label: 'JazzCash Mobile Number',
+                              hint: '03xxxxxxxxx',
+                              icon: Icons.phone_android_rounded,
+                              keyboardType: TextInputType.phone,
+                              validator: _walletValidator,
+                            ),
+                          const Divider(height: 1),
+                          _paymentOptionTile(
+                            title: 'EasyPaisa',
+                            subtitle: 'Pay via EasyPaisa mobile account',
+                            icon: Icons.account_balance_wallet_outlined,
+                            value: 'EasyPaisa',
+                          ),
+                          if (_selectedPaymentMethod == 'EasyPaisa')
+                            _paymentDetailField(
+                              controller: _walletController,
+                              label: 'EasyPaisa Mobile Number',
+                              hint: '03xxxxxxxxx',
+                              icon: Icons.phone_android_rounded,
+                              keyboardType: TextInputType.phone,
+                              validator: _walletValidator,
+                            ),
+                          const Divider(height: 1),
+                          _paymentOptionTile(
+                            title: 'Debit / Credit Card',
+                            subtitle:
+                                'Demo card payment — no real money is charged',
+                            icon: Icons.credit_card_rounded,
+                            value: 'Debit / Credit Card',
+                          ),
+                          if (_isCard) ...[
+                            _paymentDetailField(
+                              controller: _cardNumberController,
+                              label: 'Card Number (Demo)',
+                              hint: '4242 4242 4242 4242',
+                              icon: Icons.credit_card_rounded,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [_CardNumberFormatter()],
+                              validator: (val) {
+                                if (!PaymentValidation.isValidCardNumber(
+                                    val ?? '')) {
+                                  return 'Enter a valid card number';
+                                }
+                                return null;
+                              },
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _cardExpiryController,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [_ExpiryFormatter()],
+                                      validator: (val) {
+                                        if (!PaymentValidation.isValidExpiry(
+                                            val ?? '')) {
+                                          return 'Use a future MM/YY';
+                                        }
+                                        return null;
+                                      },
+                                      decoration: _paymentFieldDecoration(
+                                        'Expiry (MM/YY)',
+                                        '12/28',
+                                        Icons.calendar_month_outlined,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _cardCvvController,
+                                      keyboardType: TextInputType.number,
+                                      obscureText: true,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                        LengthLimitingTextInputFormatter(3),
+                                      ],
+                                      validator: (val) {
+                                        if (!PaymentValidation.isValidCvv(
+                                            val ?? '')) {
+                                          return '3-digit CVV';
+                                        }
+                                        return null;
+                                      },
+                                      decoration: _paymentFieldDecoration(
+                                        'CVV',
+                                        '123',
+                                        Icons.lock_outline_rounded,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+                              child: Text(
+                                'Demo/test payment only — no real charge. '
+                                'Only the last 4 digits are saved with your order.',
+                                style: TextStyle(
+                                    fontSize: 11.5, color: Colors.black54),
+                              ),
+                            ),
+                          ],
                           const Divider(height: 1),
                           _paymentOptionTile(
                             title: 'Bank Transfer',
                             subtitle: 'Direct online bank account transfer',
                             icon: Icons.account_balance_outlined,
                             value: 'Bank Transfer',
+                          ),
+                          if (_isBank)
+                            _paymentDetailField(
+                              controller: _bankAccountController,
+                              label: 'Your Bank Account / IBAN',
+                              hint: 'Account number you transferred from',
+                              icon: Icons.account_balance_outlined,
+                              validator: (val) {
+                                if (val == null || val.trim().length < 8) {
+                                  return 'Enter the account number you paid from';
+                                }
+                                return null;
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // OLX-style safety tips
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFF59E0B)),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.shield_outlined,
+                                  color: Color(0xFFD97706), size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Stay Safe — OLX Style Tips',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF92400E),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            '• Meet the seller in a public place.\n'
+                            '• Check the laptop properly before paying.\n'
+                            '• Never pay in advance to an unknown seller.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.5,
+                              color: Color(0xFF78350F),
+                            ),
                           ),
                         ],
                       ),
@@ -674,6 +877,63 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
     );
   }
 
+  String? _walletValidator(String? val) {
+    if (!PaymentValidation.isValidPakistaniMobile(val ?? '')) {
+      return 'Enter a valid mobile number like 03001234567';
+    }
+    return null;
+  }
+
+  InputDecoration _paymentFieldDecoration(
+      String label, String hint, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, color: navy),
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: navy, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.red, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _paymentDetailField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        validator: validator,
+        decoration: _paymentFieldDecoration(label, hint, icon),
+      ),
+    );
+  }
+
   Widget _paymentOptionTile({
     required String title,
     required String subtitle,
@@ -681,8 +941,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
     required String value,
   }) {
     final isSelected = _selectedPaymentMethod == value;
-    return RadioListTile<String>(
-      value: value,
+    return RadioGroup<String>(
       groupValue: _selectedPaymentMethod,
       onChanged: (val) {
         if (val != null) {
@@ -691,6 +950,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
           });
         }
       },
+      child: RadioListTile<String>(
+        value: value,
       activeColor: navy,
       title: Text(
         title,
@@ -704,10 +965,37 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
         subtitle,
         style: const TextStyle(fontSize: 12, color: Colors.black54),
       ),
-      secondary: Icon(
-        icon,
-        color: isSelected ? navy : Colors.grey,
+        secondary: Icon(
+          icon,
+          color: isSelected ? navy : Colors.grey,
+        ),
       ),
+    );
+  }
+}
+
+/// Formats card input as groups of four digits while typing.
+class _CardNumberFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final formatted = PaymentValidation.formatCardNumber(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+/// Formats expiry input as MM/YY while typing.
+class _ExpiryFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final formatted = PaymentValidation.formatExpiry(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

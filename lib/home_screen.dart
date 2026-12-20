@@ -8,6 +8,8 @@ import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'profile_screen.dart';
 import 'category_laptops_screen.dart';
+import 'favourites_screen.dart';
+import 'notifications_screen.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -27,8 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _bottomNavIndex = 0;
   bool _isGridView = true;
   String _searchQuery = '';
+  String _sortOption = 'Recommended';
 
-  final Set<String> _favoriteLaptopNames = {};
+  final Set<String> _favoriteKeys = {};
 
   final List<Map<String, dynamic>> _categories = const [
     {'icon': Icons.stars_rounded, 'title': 'All'},
@@ -43,7 +46,29 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadSavedCategoryPreference();
+    _loadFavourites();
   }
+
+  Future<void> _loadFavourites() async {
+    final favourites = await UserPreferences.getFavouriteLaptops();
+    if (mounted) {
+      setState(() {
+        _favoriteKeys
+          ..clear()
+          ..addAll(favourites);
+      });
+    }
+  }
+
+  static String _favouriteKey(Laptop laptop) =>
+      (laptop.id != null && laptop.id!.isNotEmpty) ? laptop.id! : laptop.name;
+
+  bool _isFavourite(Laptop laptop) =>
+      _favoriteKeys.contains(_favouriteKey(laptop)) ||
+      _favoriteKeys.contains(laptop.name);
+
+  static int _priceValue(String price) =>
+      int.tryParse(price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
   Future<void> _loadSavedCategoryPreference() async {
     final savedCategory = await UserPreferences.getLastCategory();
@@ -83,17 +108,95 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       return matchesCategory && matchesSearch;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        switch (_sortOption) {
+          case 'Price: Low to High':
+            return _priceValue(a.price).compareTo(_priceValue(b.price));
+          case 'Price: High to Low':
+            return _priceValue(b.price).compareTo(_priceValue(a.price));
+          case 'Name A-Z':
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          default:
+            return 0;
+        }
+      });
   }
 
-  void _toggleFavorite(String laptopName) {
+  void _showSortSheet() {
+    const options = [
+      'Recommended',
+      'Price: Low to High',
+      'Price: High to Low',
+      'Name A-Z',
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Sort Laptops',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: navy,
+                    ),
+                  ),
+                ),
+              ),
+              for (final option in options)
+                ListTile(
+                  leading: Icon(
+                    _sortOption == option
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: navy,
+                  ),
+                  title: Text(
+                    option,
+                    style: TextStyle(
+                      fontWeight: _sortOption == option
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: navy,
+                    ),
+                  ),
+                  onTap: () {
+                    setState(() {
+                      _sortOption = option;
+                    });
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _toggleFavorite(Laptop laptop) async {
+    final key = _favouriteKey(laptop);
     setState(() {
-      if (_favoriteLaptopNames.contains(laptopName)) {
-        _favoriteLaptopNames.remove(laptopName);
+      if (_isFavourite(laptop)) {
+        _favoriteKeys.remove(key);
+        _favoriteKeys.remove(laptop.name);
       } else {
-        _favoriteLaptopNames.add(laptopName);
+        _favoriteKeys.add(key);
       }
     });
+    await UserPreferences.saveFavouriteLaptops(_favoriteKeys);
   }
 
   @override
@@ -261,6 +364,40 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             } else if (index == 2) {
+              // Sell: only signed-in users can list a laptop.
+              if (FirebaseAuth.instance.currentUser == null) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please log in to sell a laptop.'),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                }
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const LoginScreen(),
+                  ),
+                );
+              } else {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddProductScreen(),
+                  ),
+                );
+              }
+            } else if (index == 3) {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const FavouritesScreen(),
+                ),
+              );
+              // Hearts may have changed on the Favourites screen.
+              await _loadFavourites();
+            } else if (index == 4) {
               await Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -286,6 +423,14 @@ class _HomeScreenState extends State<HomeScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.category_rounded),
               label: 'Categories',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.add_circle_rounded),
+              label: 'Sell',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.favorite_rounded),
+              label: 'Favourites',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_rounded),
@@ -451,8 +596,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     tooltip: 'Notifications',
                     hasBadge: true,
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('No new notifications')),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NotificationsScreen(),
+                        ),
                       );
                     },
                   ),
@@ -577,13 +725,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Colors.white,
                       size: 18,
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Filter options active'),
-                        ),
-                      );
-                    },
+                    onPressed: _showSortSheet,
                     constraints: const BoxConstraints(
                       minWidth: 38,
                       minHeight: 38,
@@ -1013,7 +1155,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       itemBuilder: (context, index) {
         final laptop = laptops[index];
-        final isFav = _favoriteLaptopNames.contains(laptop.name);
+        final isFav = _isFavourite(laptop);
 
         return Container(
           decoration: BoxDecoration(
@@ -1116,7 +1258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       top: 4,
                       right: 6,
                       child: GestureDetector(
-                        onTap: () => _toggleFavorite(laptop.name),
+                        onTap: () => _toggleFavorite(laptop),
                         child: Container(
                           padding: const EdgeInsets.all(3.5),
                           decoration: BoxDecoration(
@@ -1335,7 +1477,7 @@ class _HomeScreenState extends State<HomeScreen> {
       itemCount: laptops.length,
       itemBuilder: (context, index) {
         final laptop = laptops[index];
-        final isFav = _favoriteLaptopNames.contains(laptop.name);
+        final isFav = _isFavourite(laptop);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -1394,7 +1536,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           GestureDetector(
-                            onTap: () => _toggleFavorite(laptop.name),
+                            onTap: () => _toggleFavorite(laptop),
                             child: Icon(
                               isFav
                                   ? Icons.favorite_rounded

@@ -7,6 +7,7 @@ class UserPreferences {
   static const String _keyUserLocation = 'user_location';
   static const String _keyLastCategory = 'last_category';
   static const String _keyUserProfileImage = 'user_profile_image';
+  static const String _keyFavouriteLaptops = 'favourite_laptops';
 
   static Future<void> saveUserName(String name) async {
     final prefs = await SharedPreferences.getInstance();
@@ -66,5 +67,17 @@ class UserPreferences {
   static Future<String?> getUserProfileImage() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyUserProfileImage);
+  }
+
+  /// Favourite laptop keys (document id when available, otherwise name),
+  /// persisted so hearts survive app restarts.
+  static Future<Set<String>> getFavouriteLaptops() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_keyFavouriteLaptops) ?? const []).toSet();
+  }
+
+  static Future<void> saveFavouriteLaptops(Set<String> favourites) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_keyFavouriteLaptops, favourites.toList());
   }
 }

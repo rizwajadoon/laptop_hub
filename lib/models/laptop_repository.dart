@@ -231,7 +231,10 @@ class LaptopRepository {
   /// Populates initial laptops in Firestore if the collection is currently empty
   static Future<void> seedInitialDataIfEmpty() async {
     try {
-      final snapshot = await _laptopsRef.limit(1).get();
+      final snapshot = await _laptopsRef
+          .limit(1)
+          .get()
+          .timeout(const Duration(seconds: 15));
       if (snapshot.docs.isEmpty) {
         debugPrint('Seeding initial laptop data into Firestore...');
         final batch = FirebaseFirestore.instance.batch();

@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'login_screen.dart';
+import 'favourites_screen.dart';
 import 'my_listings_screen.dart';
+import 'my_orders_screen.dart';
+import 'notifications_screen.dart';
 import 'services/user_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -372,10 +375,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    icon: Icons.shopping_bag_outlined,
+                    title: 'My Orders',
+                    subtitle: 'Track your purchases and payments',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const MyOrdersScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildOptionCard(
+                    icon: Icons.favorite_rounded,
+                    title: 'Favourites',
+                    subtitle: 'Laptops you saved with the heart',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const FavouritesScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _buildOptionCard(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     subtitle: 'View latest updates and alerts',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NotificationsScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _buildOptionCard(

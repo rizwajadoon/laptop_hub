@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'home_screen.dart';
@@ -13,7 +14,10 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool isLogin = true;
   bool isLoading = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   String? _errorMessage;
+  String? _successMessage;
 
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
@@ -41,6 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _errorMessage = null;
+      _successMessage = null;
     });
 
     if (email.isEmpty || password.isEmpty) {
@@ -89,24 +94,41 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
       } else {
-        // Firebase Auth Sign Up
+        // Firebase Auth Sign Up. Registering does NOT open the app:
+        // the new user is signed out and must log in themselves.
         final credential = await FirebaseAuth.instance
             .createUserWithEmailAndPassword(email: email, password: password);
 
         if (credential.user != null) {
           await credential.user?.updateDisplayName(name);
-          await UserPreferences.saveUserName(name);
-          await UserPreferences.saveUserEmail(email);
         }
+        await FirebaseAuth.instance.signOut();
+
+        if (mounted) {
+          setState(() {
+            isLogin = true;
+            _emailController.text = email;
+            _passwordController.clear();
+            _confirmPasswordController.clear();
+            _successMessage =
+                'Account created successfully! Please log in with your email and password.';
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Account created! Now log in to continue.'),
+              backgroundColor: Color(0xFF10B981),
+            ),
+          );
+        }
+        return;
       }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isLogin ? 'Logged in successfully!' : 'Account created successfully!',
-            ),
-            backgroundColor: const Color(0xFF10B981),
+          const SnackBar(
+            content: Text('Logged in successfully!'),
+            backgroundColor: Color(0xFF10B981),
           ),
         );
 
@@ -175,6 +197,132 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() {
           _errorMessage = msg;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _continueWithGoogle() async {
+    setState(() {
+      isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+    try {
+      final provider = GoogleAuthProvider();
+      final credential = kIsWeb
+          ? await FirebaseAuth.instance.signInWithPopup(provider)
+          : await FirebaseAuth.instance.signInWithProvider(provider);
+      final user = credential.user;
+      if (user != null) {
+        if (user.displayName != null && user.displayName!.isNotEmpty) {
+          await UserPreferences.saveUserName(user.displayName!);
+        }
+        if (user.email != null && user.email!.isNotEmpty) {
+          await UserPreferences.saveUserEmail(user.email!);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Logged in with Google successfully!'),
+            backgroundColor: Color(0xFF10B981),
+          ),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const HomeScreen(),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Google sign-in error [${e.code}]: ${e.message}');
+      final code = e.code.toLowerCase().replaceAll('auth/', '');
+      String msg = 'Google sign-in failed. Please try again.';
+      if (code == 'popup-closed-by-user' || code == 'cancelled-popup-request') {
+        msg = 'Google sign-in was cancelled. Please try again.';
+      } else if (code == 'unauthorized-domain') {
+        msg =
+            'This website domain is not authorized for Google sign-in. Add it in Firebase Console > Authentication > Settings > Authorized domains.';
+      } else if (code == 'operation-not-allowed') {
+        msg =
+            'Google sign-in is disabled. Enable Google in Firebase Console > Authentication > Sign-in method.';
+      } else if (code == 'network-request-failed') {
+        msg = 'Network error. Please check your internet connection.';
+      } else if (e.message != null && e.message!.trim().isNotEmpty) {
+        msg = e.message!.replaceAll(RegExp(r'[\r\n]+'), ' ');
+      }
+      if (mounted) {
+        setState(() {
+          _errorMessage = msg;
+        });
+      }
+    } catch (e) {
+      debugPrint('Google sign-in error: $e');
+      if (mounted) {
+        setState(() {
+          _errorMessage =
+              'Google sign-in failed. Make sure Google is enabled in Firebase Console > Authentication > Sign-in method.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() {
+        _successMessage = null;
+        _errorMessage =
+            'Enter your email address above first, then tap Forgot Password.';
+      });
+      return;
+    }
+    setState(() {
+      isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) {
+        setState(() {
+          _successMessage =
+              'Password reset email sent to $email. Check your inbox.';
+        });
+      }
+    } on FirebaseAuthException catch (e) {
+      final code = e.code.toLowerCase().replaceAll('auth/', '');
+      String msg = 'Could not send reset email. Please try again.';
+      if (code == 'user-not-found') {
+        msg = 'No account found for that email address.';
+      } else if (code == 'invalid-email') {
+        msg = 'The email address format is invalid.';
+      } else if (code == 'network-request-failed') {
+        msg = 'Network error. Please check your internet connection.';
+      }
+      if (mounted) {
+        setState(() {
+          _errorMessage = msg;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Could not send reset email. Please try again.';
         });
       }
     } finally {
@@ -314,6 +462,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         setState(() {
                                           isLogin = true;
                                           _errorMessage = null;
+                                          _successMessage = null;
                                         });
                                       },
                                       style: ElevatedButton.styleFrom(
@@ -343,6 +492,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         setState(() {
                                           isLogin = false;
                                           _errorMessage = null;
+                                          _successMessage = null;
                                         });
                                       },
                                       style: ElevatedButton.styleFrom(
@@ -415,8 +565,41 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: 'Password',
                               hint: 'Enter your password',
                               icon: Icons.lock_outline_rounded,
-                              obscureText: true,
+                              obscureText: _obscurePassword,
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: navy,
+                                  size: 20,
+                                ),
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
                             ),
+                            if (isLogin)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed:
+                                      isLoading ? null : _forgotPassword,
+                                  child: const Text(
+                                    'Forgot Password?',
+                                    style: TextStyle(
+                                      color: navy,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
 
                             // Confirm Password: Sign Up Only
                             if (!isLogin) ...[
@@ -426,7 +609,63 @@ class _LoginScreenState extends State<LoginScreen> {
                                 label: 'Confirm Password',
                                 hint: 'Confirm your password',
                                 icon: Icons.lock_outline_rounded,
-                                obscureText: true,
+                                obscureText: _obscureConfirmPassword,
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscureConfirmPassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    color: navy,
+                                    size: 20,
+                                  ),
+                                  tooltip: _obscureConfirmPassword
+                                      ? 'Show password'
+                                      : 'Hide password',
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscureConfirmPassword =
+                                          !_obscureConfirmPassword;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ],
+
+                            // Success Message Banner
+                            if (_successMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFF10B981),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      color: Color(0xFF059669),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _successMessage!,
+                                        style: const TextStyle(
+                                          color: Color(0xFF065F46),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
 
@@ -520,7 +759,63 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                const Expanded(child: Divider()),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
+                                  child: Text(
+                                    'OR',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const Expanded(child: Divider()),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Continue with Google
+                            SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: OutlinedButton.icon(
+                                onPressed:
+                                    isLoading ? null : _continueWithGoogle,
+                                icon: const Text(
+                                  'G',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFEA4335),
+                                  ),
+                                ),
+                                label: const Text(
+                                  'Continue with Google',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: navy,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(
+                                    color: Color(0xFFCBD5E1),
+                                    width: 1.5,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
 
                             // Guest Login Option
                             Center(
@@ -558,6 +853,7 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     bool obscureText = false,
     TextInputType keyboardType = TextInputType.text,
+    Widget? suffixIcon,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,6 +914,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   size: 20,
                 ),
               ),
+              suffixIcon: suffixIcon,
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
               contentPadding: const EdgeInsets.symmetric(
