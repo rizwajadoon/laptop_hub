@@ -1,5 +1,7 @@
 # 💻 Laptop Hub – Used Laptop Marketplace
 
+🌐 **Live App:** https://laptop-766b8.web.app
+
 Laptop Hub is a Flutter-based mobile application designed to make buying and selling used laptops easier. It provides users with a simple and user-friendly platform to explore available laptops, view product details, add their own listings, and manage their profiles.
 
 ## 🚀 Project Overview
