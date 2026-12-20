@@ -189,7 +189,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           child: CircleAvatar(
                             radius: 46,
-                            backgroundColor: const Color(0xFFDCE6F1),
+                            backgroundColor: const Color(0xFF4B8CD5),
                             child: _profileBytes != null
                                 ? ClipOval(
                                     child: Image.memory(
