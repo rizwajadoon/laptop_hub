@@ -325,7 +325,7 @@ class MyListingsScreen extends StatelessWidget {
                           crossAxisCount: 2,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
-                          mainAxisExtent: 215,
+                          mainAxisExtent: 275,
                         ),
                         itemBuilder: (context, index) {
                           final laptop = laptops[index];
@@ -352,7 +352,7 @@ class MyListingsScreen extends StatelessWidget {
                               children: [
                                 // Laptop Image Top Header
                                 Container(
-                                  height: 78,
+                                  height: 132,
                                   width: double.infinity,
                                   decoration: const BoxDecoration(
                                     gradient: LinearGradient(
@@ -406,7 +406,9 @@ class MyListingsScreen extends StatelessWidget {
                                             imagePath: laptop.image,
                                             imageBytes: laptop.imageBytes,
                                             fit: BoxFit.contain,
-                                            height: 58,
+                                            width: double.infinity,
+                                      height: 104,
+                                      label: laptop.brand,
                                           ),
                                         ),
                                       ),

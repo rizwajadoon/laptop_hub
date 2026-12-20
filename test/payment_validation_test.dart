@@ -48,4 +48,35 @@ void main() {
       expect(PaymentValidation.isValidCvv('12'), isFalse);
     });
   });
+
+  group('Payment methods and statuses', () {
+    test('all five methods offered', () {
+      expect(PaymentValidation.methods, [
+        'Cash on Delivery / Pay on Meetup',
+        'JazzCash',
+        'EasyPaisa',
+        'Debit / Credit Card',
+        'Bank Transfer',
+      ]);
+    });
+    test('status stored per method', () {
+      expect(
+        PaymentValidation.paymentStatusFor('Cash on Delivery / Pay on Meetup'),
+        'Pending',
+      );
+      expect(PaymentValidation.paymentStatusFor('JazzCash'),
+          'Pending Verification');
+      expect(PaymentValidation.paymentStatusFor('EasyPaisa'),
+          'Pending Verification');
+      expect(PaymentValidation.paymentStatusFor('Bank Transfer'),
+          'Pending Verification');
+      expect(PaymentValidation.paymentStatusFor('Debit / Credit Card'),
+          'Paid (Demo)');
+    });
+    test('wallet detection', () {
+      expect(PaymentValidation.isWallet('JazzCash'), isTrue);
+      expect(PaymentValidation.isWallet('EasyPaisa'), isTrue);
+      expect(PaymentValidation.isWallet('Bank Transfer'), isFalse);
+    });
+  });
 }

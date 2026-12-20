@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'chat_screen.dart';
 import 'login_screen.dart';
 import 'models/laptop.dart';
@@ -235,31 +236,85 @@ class LaptopDetailCard extends StatelessWidget {
     );
   }
 
-  void _contactSeller(BuildContext context, String channel) {
+  Future<void> _launch(
+    BuildContext context,
+    Uri uri, {
+    required String fallbackCopy,
+    required String fallbackMessage,
+  }) async {
+    var launched = false;
+    try {
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched && context.mounted) {
+      await _copyToClipboard(context, fallbackCopy, fallbackMessage);
+    }
+  }
+
+  Future<void> _emailSeller(BuildContext context) async {
+    final email = laptop.sellerEmail?.trim() ?? '';
+    if (email.isEmpty) return;
+    await _launch(
+      context,
+      Uri(
+        scheme: 'mailto',
+        path: email,
+        queryParameters: {
+          'subject': 'Enquiry about ${laptop.name} on Laptop Hub',
+          'body':
+              'Assalam o Alaikum, I am interested in your ${laptop.name} '
+              '(${laptop.price}) listed on Laptop Hub. Is it still available?',
+        },
+      ),
+      fallbackCopy: email,
+      fallbackMessage: 'Could not open email app. Seller email copied — $email',
+    );
+  }
+
+  Future<void> _contactSeller(BuildContext context, String channel) async {
     final phone = laptop.sellerPhone?.trim() ?? '';
-    if (phone.isNotEmpty) {
-      _copyToClipboard(
-        context,
-        phone,
-        '$channel: seller number copied — $phone',
-      );
+    final international = MarketplaceLogic.toInternationalPkPhone(phone);
+    if (international != null) {
+      if (channel == 'Call') {
+        await _launch(
+          context,
+          Uri(scheme: 'tel', path: '+$international'),
+          fallbackCopy: phone,
+          fallbackMessage:
+              'Could not start the call. Seller number copied — $phone',
+        );
+      } else {
+        await _launch(
+          context,
+          Uri.parse(
+            'https://wa.me/$international?text='
+            '${Uri.encodeComponent('Assalam o Alaikum, I am interested in your ${laptop.name} (${laptop.price}) listed on Laptop Hub. Is it still available?')}',
+          ),
+          fallbackCopy: phone,
+          fallbackMessage:
+              'Could not open WhatsApp. Seller number copied — $phone',
+        );
+      }
       return;
     }
     final email = laptop.sellerEmail?.trim() ?? '';
     if (email.isEmpty) {
       _snack(
         context,
-        'Seller contact is not available for this listing. '
+        'Seller phone is not listed for this listing. '
         'Place an order and the seller will contact you.',
         Colors.orange,
       );
       return;
     }
-    _copyToClipboard(
+    _snack(
       context,
-      email,
-      'Seller phone is not listed. Email copied — $email',
+      'Seller phone is not listed — opening email instead.',
+      Colors.orange,
     );
+    await _emailSeller(context);
   }
 
   Future<void> _reportListing(BuildContext context) async {
@@ -410,7 +465,7 @@ class LaptopDetailCard extends StatelessWidget {
             // Laptop Image Display Showcase
             Container(
               width: double.infinity,
-              height: 185,
+              height: MediaQuery.of(context).size.width > 700 ? 380 : 300,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFFF0F4F8), Color(0xFFE2E8F0)],
@@ -427,12 +482,15 @@ class LaptopDetailCard extends StatelessWidget {
                 children: [
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(8),
                       child: LaptopImageWidget(
                         imagePath: laptop.image,
                         imageBytes: laptop.imageBytes,
                         fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
                         iconSize: 90,
+                        label: laptop.brand,
                       ),
                     ),
                   ),
@@ -617,12 +675,16 @@ class LaptopDetailCard extends StatelessWidget {
                       size: 18, color: navy),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
+                    child: InkWell(
+                      onTap: () => _emailSeller(context),
+                      child: Text(
                       'Seller: ${laptop.sellerEmail}',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: navy,
+                        decoration: TextDecoration.underline,
+                      ),
                       ),
                     ),
                   ),

@@ -265,7 +265,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    mainAxisExtent: 195,
+                    mainAxisExtent: 252,
                   ),
                   itemBuilder: (context, index) {
                     final laptop = laptops[index];
@@ -291,7 +291,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            height: 88,
+                            height: 132,
                             width: double.infinity,
                             decoration: const BoxDecoration(
                               gradient: LinearGradient(
@@ -370,7 +370,9 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                       imagePath: laptop.image,
                                       imageBytes: laptop.imageBytes,
                                       fit: BoxFit.contain,
-                                      height: 68,
+                                      width: double.infinity,
+                                      height: 104,
+                                      label: laptop.brand,
                                     ),
                                   ),
                                 ),

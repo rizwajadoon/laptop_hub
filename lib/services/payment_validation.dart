@@ -67,4 +67,27 @@ class PaymentValidation {
 
   static bool isValidCvv(String input) =>
       RegExp(r'^\d{3}$').hasMatch(input.trim());
+
+  /// Every payment method offered at checkout, in display order.
+  static const List<String> methods = [
+    'Cash on Delivery / Pay on Meetup',
+    'JazzCash',
+    'EasyPaisa',
+    'Debit / Credit Card',
+    'Bank Transfer',
+  ];
+
+  static bool isWallet(String method) =>
+      method == 'JazzCash' || method == 'EasyPaisa';
+
+  /// Order payment status stored in Firestore for each method.
+  /// Card is demo-only; wallet/bank need manual verification; cash is
+  /// collected on delivery/meetup.
+  static String paymentStatusFor(String method) {
+    if (method == 'Debit / Credit Card') return 'Paid (Demo)';
+    if (isWallet(method) || method == 'Bank Transfer') {
+      return 'Pending Verification';
+    }
+    return 'Pending';
+  }
 }

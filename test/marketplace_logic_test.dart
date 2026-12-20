@@ -127,4 +127,26 @@ void main() {
     expect(MarketplaceLogic.laptopKey(id: '', name: 'Dell X'), 'Dell_X');
     expect(MarketplaceLogic.laptopKey(name: 'Dell X'), 'Dell_X');
   });
+
+  group('international phone for call/WhatsApp', () {
+    test('converts 03 number to 92 format', () {
+      expect(
+        MarketplaceLogic.toInternationalPkPhone('03001234567'),
+        '923001234567',
+      );
+      expect(
+        MarketplaceLogic.toInternationalPkPhone('0300 123-4567'),
+        '923001234567',
+      );
+      expect(
+        MarketplaceLogic.toInternationalPkPhone('+923001234567'),
+        '923001234567',
+      );
+    });
+    test('rejects invalid numbers', () {
+      expect(MarketplaceLogic.toInternationalPkPhone('123'), isNull);
+      expect(MarketplaceLogic.toInternationalPkPhone(''), isNull);
+      expect(MarketplaceLogic.toInternationalPkPhone('02134567890'), isNull);
+    });
+  });
 }

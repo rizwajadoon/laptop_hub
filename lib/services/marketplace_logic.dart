@@ -73,4 +73,18 @@ class MarketplaceLogic {
     final digits = value.replaceAll(RegExp(r'[\s-]'), '');
     return RegExp(r'^03\d{9}$').hasMatch(digits);
   }
+
+  /// Converts a Pakistani mobile number to international digits for
+  /// tel:/wa.me links: 03001234567 -> 923001234567.
+  /// Returns null when the number is not a valid Pakistani mobile.
+  static String? toInternationalPkPhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^\d+]'), '');
+    if (RegExp(r'^03\d{9}$').hasMatch(digits)) {
+      return '92${digits.substring(1)}';
+    }
+    if (RegExp(r'^\+?92\d{10}$').hasMatch(digits)) {
+      return digits.replaceAll('+', '');
+    }
+    return null;
+  }
 }

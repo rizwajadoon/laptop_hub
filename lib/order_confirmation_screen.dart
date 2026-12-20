@@ -94,17 +94,12 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
     super.dispose();
   }
 
-  bool get _isWallet =>
-      _selectedPaymentMethod == 'JazzCash' ||
-      _selectedPaymentMethod == 'EasyPaisa';
+  bool get _isWallet => PaymentValidation.isWallet(_selectedPaymentMethod);
   bool get _isCard => _selectedPaymentMethod == 'Debit / Credit Card';
   bool get _isBank => _selectedPaymentMethod == 'Bank Transfer';
 
-  String get _paymentStatus {
-    if (_isCard) return 'Paid (Demo)';
-    if (_isWallet || _isBank) return 'Pending Verification';
-    return 'Pending';
-  }
+  String get _paymentStatus =>
+      PaymentValidation.paymentStatusFor(_selectedPaymentMethod);
 
   Future<void> _placeOrder() async {
     if (!_formKey.currentState!.validate()) return;

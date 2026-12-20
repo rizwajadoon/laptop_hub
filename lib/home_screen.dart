@@ -172,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 118,
+          height: 132,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: recent.length,
@@ -204,7 +204,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           imagePath: laptop.image,
                           imageBytes: laptop.imageBytes,
                           fit: BoxFit.contain,
-                          height: 46,
+                          height: 58,
+                          width: double.infinity,
+                          label: laptop.brand,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -1519,11 +1521,17 @@ class _HomeScreenState extends State<HomeScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: laptops.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        // Responsive: 2 columns on phones, more on wide screens so cards
+        // (and their pictures) never stretch into huge empty boxes.
+        crossAxisCount: MediaQuery.of(context).size.width > 1000
+            ? 4
+            : MediaQuery.of(context).size.width > 640
+            ? 3
+            : 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: 195,
+        mainAxisExtent: 252,
       ),
       itemBuilder: (context, index) {
         final laptop = laptops[index];
@@ -1549,7 +1557,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               // Laptop Top Header Image Container
               Container(
-                height: 78,
+                height: 132,
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -1663,7 +1671,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           imagePath: laptop.image,
                           imageBytes: laptop.imageBytes,
                           fit: BoxFit.contain,
-                          height: 58,
+                          width: double.infinity,
+                          height: 120,
+                          label: laptop.brand,
                         ),
                       ),
                     ),
@@ -1872,6 +1882,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   imagePath: laptop.image,
                   imageBytes: laptop.imageBytes,
                   fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                  label: laptop.brand,
                 ),
               ),
 

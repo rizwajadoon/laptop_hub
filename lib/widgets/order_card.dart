@@ -46,6 +46,7 @@ class OrderCard extends StatelessWidget {
                 imagePath: order.laptopImage,
                 fit: BoxFit.contain,
                 iconSize: 32,
+                label: order.laptopName,
               ),
             ),
             const SizedBox(width: 12),

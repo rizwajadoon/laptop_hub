@@ -107,6 +107,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             imageBytes: laptop.imageBytes,
                             fit: BoxFit.contain,
                             iconSize: 32,
+                            label: laptop.brand,
                           ),
                         ),
                         title: Text(
