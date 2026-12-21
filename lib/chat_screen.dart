@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import 'models/laptop.dart';
 import 'services/marketplace_logic.dart';
 import 'widgets/order_card.dart';
@@ -27,10 +28,10 @@ class ChatScreen extends StatefulWidget {
   });
 
   String get chatId => MarketplaceLogic.chatIdFor(
-        laptopId: MarketplaceLogic.laptopKey(id: laptop.id, name: laptop.name),
-        buyerId: buyerId,
-        sellerId: sellerId,
-      );
+    laptopId: MarketplaceLogic.laptopKey(id: laptop.id, name: laptop.name),
+    buyerId: buyerId,
+    sellerId: sellerId,
+  );
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -67,6 +68,11 @@ class _ChatScreenState extends State<ChatScreen> {
         'buyerId': widget.buyerId,
         'sellerId': widget.sellerId,
         'buyerEmail': widget.buyerEmail ?? '',
+        // Only the buyer writes their own name, so an admin/seller reply
+        // never overwrites it. Shown in the Admin Dashboard Chats tab.
+        if (_myUid == widget.buyerId)
+          'buyerName':
+              FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '',
         'sellerEmail': widget.sellerEmail ?? '',
         'laptopId': widget.laptop.id ?? '',
         'laptopName': widget.laptop.name,
@@ -88,7 +94,8 @@ class _ChatScreenState extends State<ChatScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Message could not be sent. Chat may not be enabled yet: $e'),
+              'Message could not be sent. Chat may not be enabled yet: $e',
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -133,13 +140,17 @@ class _ChatScreenState extends State<ChatScreen> {
                       Text(
                         _otherEmail,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, color: _navy),
+                          fontWeight: FontWeight.bold,
+                          color: _navy,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         '${widget.laptop.name} • ${widget.laptop.price}',
                         style: const TextStyle(
-                            fontSize: 12, color: Colors.black54),
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -157,7 +168,8 @@ class _ChatScreenState extends State<ChatScreen> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                      child: CircularProgressIndicator(color: _navy));
+                    child: CircularProgressIndicator(color: _navy),
+                  );
                 }
                 if (snapshot.hasError) {
                   return _centerMessage(
@@ -185,12 +197,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     final data = docs[index].data();
                     final mine = data['senderId'] == _myUid;
                     return Align(
-                      alignment:
-                          mine ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: mine
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         constraints: BoxConstraints(
                           maxWidth: MediaQuery.of(context).size.width * 0.75,
                         ),
@@ -221,9 +236,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               _timeLabel(data['createdAt']),
                               style: TextStyle(
                                 fontSize: 10,
-                                color: mine
-                                    ? Colors.white70
-                                    : Colors.black45,
+                                color: mine ? Colors.white70 : Colors.black45,
                               ),
                             ),
                           ],
@@ -257,7 +270,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           borderSide: BorderSide.none,
                         ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -270,10 +285,15 @@ class _ChatScreenState extends State<ChatScreen> {
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Icon(Icons.send_rounded,
-                              color: Colors.white, size: 20),
+                          : const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                       onPressed: _sending ? null : _send,
                     ),
                   ),
@@ -295,13 +315,20 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Icon(icon, size: 52, color: Colors.grey),
             const SizedBox(height: 12),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold, color: _navy)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: _navy,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
           ],
         ),
       ),
@@ -332,7 +359,8 @@ class ChatsListScreen extends StatelessWidget {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                      child: CircularProgressIndicator(color: _navy));
+                    child: CircularProgressIndicator(color: _navy),
+                  );
                 }
                 if (snapshot.hasError) {
                   return _empty(
@@ -344,8 +372,12 @@ class ChatsListScreen extends StatelessWidget {
                   ..sort((a, b) {
                     final at = a.data()['lastAt'];
                     final bt = b.data()['lastAt'];
-                    final aDate = at is Timestamp ? at.toDate() : DateTime(2000);
-                    final bDate = bt is Timestamp ? bt.toDate() : DateTime(2000);
+                    final aDate = at is Timestamp
+                        ? at.toDate()
+                        : DateTime(2000);
+                    final bDate = bt is Timestamp
+                        ? bt.toDate()
+                        : DateTime(2000);
                     return bDate.compareTo(aDate);
                   });
                 if (docs.isEmpty) {
@@ -360,10 +392,9 @@ class ChatsListScreen extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final data = docs[index].data();
                     final iAmBuyer = data['buyerId'] == user.uid;
-                    final otherEmail = (iAmBuyer
-                            ? data['sellerEmail']
-                            : data['buyerEmail'])
-                        ?.toString();
+                    final otherEmail =
+                        (iAmBuyer ? data['sellerEmail'] : data['buyerEmail'])
+                            ?.toString();
                     final laptop = Laptop(
                       id: (data['laptopId'] ?? '').toString().isEmpty
                           ? null
@@ -373,9 +404,8 @@ class ChatsListScreen extends StatelessWidget {
                       name: (data['laptopName'] ?? 'Laptop').toString(),
                       specs: '',
                       price: (data['laptopPrice'] ?? '').toString(),
-                      image:
-                          (data['laptopImage'] ?? 'assets/images/L1.jpg')
-                              .toString(),
+                      image: (data['laptopImage'] ?? 'assets/images/L1.jpg')
+                          .toString(),
                       brand: '',
                       ram: '',
                       storage: '',
@@ -389,19 +419,24 @@ class ChatsListScreen extends StatelessWidget {
                       elevation: 2,
                       margin: const EdgeInsets.only(bottom: 10),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       child: ListTile(
                         leading: const CircleAvatar(
                           backgroundColor: _navy,
-                          child: Icon(Icons.person_rounded,
-                              color: Colors.white),
+                          child: Icon(
+                            Icons.person_rounded,
+                            color: Colors.white,
+                          ),
                         ),
                         title: Text(
                           (otherEmail == null || otherEmail.isEmpty)
                               ? 'Laptop Hub user'
                               : otherEmail,
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold, color: _navy),
+                            fontWeight: FontWeight.bold,
+                            color: _navy,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
@@ -412,9 +447,10 @@ class ChatsListScreen extends StatelessWidget {
                         ),
                         isThreeLine: true,
                         trailing: const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 14,
-                            color: Colors.grey),
+                          Icons.arrow_forward_ios_rounded,
+                          size: 14,
+                          color: Colors.grey,
+                        ),
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -443,16 +479,26 @@ class ChatsListScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded,
-                size: 56, color: Colors.grey),
+            const Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 56,
+              color: Colors.grey,
+            ),
             const SizedBox(height: 12),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold, color: _navy)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: _navy,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'chat_screen.dart';
 import 'models/laptop.dart';
 import 'models/order_record.dart';
 import 'services/marketplace_logic.dart';
@@ -9,7 +10,9 @@ import 'widgets/laptop_image.dart';
 import 'widgets/order_card.dart';
 
 /// Admin-only dashboard: totals, all listings (delete), all orders
-/// (status change) and listing reports (delete).
+/// (status change), listing reports (delete) and every buyer chat —
+/// including featured-listing chats sent to the Laptop Hub seller
+/// inbox, which the admin can read and reply to here as the seller.
 ///
 /// Access is gated on the signed-in email matching
 /// [MarketplaceLogic.adminEmail]. This is a client-side UI gate; real
@@ -58,7 +61,7 @@ class AdminDashboardScreen extends StatelessWidget {
     }
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F6F8),
         appBar: laptopHubAppBar('Admin Dashboard'),
@@ -73,11 +76,17 @@ class AdminDashboardScreen extends StatelessWidget {
                 Tab(icon: Icon(Icons.laptop_mac_rounded), text: 'Listings'),
                 Tab(icon: Icon(Icons.shopping_bag_rounded), text: 'Orders'),
                 Tab(icon: Icon(Icons.flag_rounded), text: 'Reports'),
+                Tab(icon: Icon(Icons.chat_bubble_rounded), text: 'Chats'),
               ],
             ),
             Expanded(
               child: TabBarView(
-                children: [_listingsTab(), _ordersTab(), _reportsTab()],
+                children: [
+                  _listingsTab(),
+                  _ordersTab(),
+                  _reportsTab(),
+                  _chatsTab(),
+                ],
               ),
             ),
           ],
@@ -517,6 +526,154 @@ class AdminDashboardScreen extends StatelessWidget {
                       }
                     }
                   },
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- Chats -------------------------------------------------------------
+
+  String _chatTimeLabel(dynamic raw) {
+    if (raw is! Timestamp) return '';
+    final date = raw.toDate();
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final suffix = date.hour >= 12 ? 'PM' : 'AM';
+    return '${date.day}/${date.month}/${date.year} $hour:$minute $suffix';
+  }
+
+  /// Every conversation in the app, newest first. Featured-listing chats
+  /// (sellerId `laptop_hub_seller`) have no seller account, so this tab
+  /// is where the admin reads and replies to them as the seller.
+  Widget _chatsTab() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _db.collection('chats').snapshots(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: navy));
+        }
+        if (snap.hasError) {
+          return _state(
+            Icons.error_outline_rounded,
+            'Could not load chats',
+            '${snap.error}',
+          );
+        }
+        final docs = [...(snap.data?.docs ?? const [])]
+          ..sort((a, b) {
+            DateTime timeOf(QueryDocumentSnapshot<Map<String, dynamic>> d) {
+              final raw = d.data()['lastAt'];
+              return raw is Timestamp ? raw.toDate() : DateTime(2000);
+            }
+
+            return timeOf(b).compareTo(timeOf(a));
+          });
+        if (docs.isEmpty) {
+          return _state(
+            Icons.chat_bubble_outline_rounded,
+            'No chats yet',
+            'Buyer messages, including featured-listing enquiries, '
+                'will appear here.',
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final data = docs[index].data();
+            final buyerName = (data['buyerName'] ?? '').toString().trim();
+            final buyerEmail = (data['buyerEmail'] ?? '').toString().trim();
+            final buyerLabel = buyerName.isNotEmpty
+                ? buyerName
+                : buyerEmail.isNotEmpty
+                ? buyerEmail
+                : 'Laptop Hub user';
+            final laptopName = (data['laptopName'] ?? 'Laptop').toString();
+            final lastMessage = (data['lastMessage'] ?? '').toString();
+            final timeLabel = _chatTimeLabel(data['lastAt']);
+            final isFeatured =
+                data['sellerId'] == MarketplaceLogic.featuredSellerId;
+            final waitingReply = data['lastSenderId'] == data['buyerId'];
+            final laptop = Laptop(
+              id: (data['laptopId'] ?? '').toString().isEmpty
+                  ? null
+                  : data['laptopId'].toString(),
+              userId: data['sellerId']?.toString(),
+              sellerEmail: data['sellerEmail']?.toString(),
+              name: laptopName,
+              specs: '',
+              price: (data['laptopPrice'] ?? '').toString(),
+              image: (data['laptopImage'] ?? 'assets/images/L1.jpg').toString(),
+              brand: '',
+              ram: '',
+              storage: '',
+              processor: '',
+              condition: '',
+              category: '',
+              description: '',
+            );
+            return Card(
+              elevation: 1,
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: navy,
+                  child: Icon(Icons.person_rounded, color: Colors.white),
+                ),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        buyerLabel,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (waitingReply)
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          color: teal,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+                subtitle: Text(
+                  '$laptopName'
+                  '${isFeatured ? ' • Featured listing' : ''}'
+                  '${buyerName.isNotEmpty && buyerEmail.isNotEmpty ? '\n$buyerEmail' : ''}'
+                  '${lastMessage.isEmpty ? '' : '\n$lastMessage'}'
+                  '${timeLabel.isEmpty ? '' : '\n$timeLabel'}',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                isThreeLine: true,
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChatScreen(
+                      laptop: laptop,
+                      buyerId: (data['buyerId'] ?? '').toString(),
+                      sellerId: (data['sellerId'] ?? '').toString(),
+                      buyerEmail: data['buyerEmail']?.toString(),
+                      sellerEmail: data['sellerEmail']?.toString(),
+                    ),
+                  ),
                 ),
               ),
             );

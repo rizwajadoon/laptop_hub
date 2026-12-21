@@ -245,7 +245,7 @@ class LaptopDetailCard extends StatelessWidget {
     // Laptop Hub seller inbox instead of dead-ending.
     final sellerId = (laptop.userId?.trim().isNotEmpty ?? false)
         ? laptop.userId!.trim()
-        : 'laptop_hub_seller';
+        : MarketplaceLogic.featuredSellerId;
     if (sellerId == user.uid) {
       _snack(context, 'This is your own listing.', Colors.orange);
       return;
@@ -258,9 +258,7 @@ class LaptopDetailCard extends StatelessWidget {
           buyerId: user.uid,
           sellerId: sellerId,
           buyerEmail: user.email,
-          sellerEmail: (laptop.sellerEmail?.trim().isNotEmpty ?? false)
-              ? laptop.sellerEmail
-              : 'Laptop Hub Seller',
+          sellerEmail: MarketplaceLogic.contactEmailFor(laptop.sellerEmail),
         ),
       ),
     );
@@ -284,8 +282,9 @@ class LaptopDetailCard extends StatelessWidget {
   }
 
   Future<void> _emailSeller(BuildContext context) async {
-    final email = laptop.sellerEmail?.trim() ?? '';
-    if (email.isEmpty) return;
+    // Featured listings have no seller email: enquiries go to the one
+    // Laptop Hub admin inbox instead of dead-ending.
+    final email = MarketplaceLogic.contactEmailFor(laptop.sellerEmail);
     await _launch(
       context,
       Uri(
@@ -344,7 +343,6 @@ class LaptopDetailCard extends StatelessWidget {
   /// Call/WhatsApp on a listing with no seller phone: explain clearly and
   /// offer working alternatives instead of a dead-end message.
   Future<void> _showNoPhoneDialog(BuildContext context) async {
-    final email = laptop.sellerEmail?.trim() ?? '';
     final action = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -366,11 +364,10 @@ class LaptopDetailCard extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Close'),
           ),
-          if (email.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, 'email'),
-              child: const Text('Email seller'),
-            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'email'),
+            child: const Text('Email seller'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'order'),
             child: const Text('Place an order'),

@@ -208,6 +208,27 @@ void main() {
       expect(MarketplaceLogic.isAdminEmail(null), isFalse);
       expect(MarketplaceLogic.isAdminEmail(''), isFalse);
     });
+    test('contact email falls back to the admin inbox', () {
+      // Seller with a real email keeps their own inbox.
+      expect(
+        MarketplaceLogic.contactEmailFor('seller@example.com'),
+        'seller@example.com',
+      );
+      expect(
+        MarketplaceLogic.contactEmailFor('  seller@example.com  '),
+        'seller@example.com',
+      );
+      // Featured listings (missing/blank/non-email) reach the admin.
+      expect(
+        MarketplaceLogic.contactEmailFor(null),
+        MarketplaceLogic.adminEmail,
+      );
+      expect(MarketplaceLogic.contactEmailFor(''), MarketplaceLogic.adminEmail);
+      expect(
+        MarketplaceLogic.contactEmailFor('Laptop Hub Seller'),
+        MarketplaceLogic.adminEmail,
+      );
+    });
     test('order statuses cover the full lifecycle', () {
       expect(MarketplaceLogic.orderStatuses, [
         'Placed',

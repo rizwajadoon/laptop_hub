@@ -110,6 +110,19 @@ class MarketplaceLogic {
   static bool isAdminEmail(String? email) =>
       email != null && email.trim().toLowerCase() == adminEmail;
 
+  /// Seller id used for featured/seed listings that have no seller
+  /// account. Their chats land in this inbox, which the admin reads and
+  /// replies to from the Admin Dashboard Chats tab.
+  static const String featuredSellerId = 'laptop_hub_seller';
+
+  /// The one contact email for a listing: the seller's own email when it
+  /// is a real address, otherwise the Laptop Hub admin email, so
+  /// featured-listing enquiries always reach one inbox.
+  static String contactEmailFor(String? sellerEmail) {
+    final email = sellerEmail?.trim() ?? '';
+    return email.contains('@') ? email : adminEmail;
+  }
+
   /// Order statuses an admin can set from the dashboard.
   static const List<String> orderStatuses = [
     'Placed',
