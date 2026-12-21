@@ -19,7 +19,10 @@ class Favourites {
       keys.remove(laptop.name);
       return false;
     }
+    // Store both keys: a listing opened from My Listings may carry no
+    // document id while the Favourites stream copy does (and vice versa).
     keys.add(keyFor(laptop));
+    keys.add(laptop.name);
     return true;
   }
 
@@ -101,13 +104,14 @@ class LaptopFavouriteButton extends StatefulWidget {
 class _LaptopFavouriteButtonState extends State<LaptopFavouriteButton> {
   Set<String> _keys = {};
   bool _loaded = false;
+  late final Future<void> _loadFuture;
 
   bool get _isFavourite => Favourites.isFavourite(_keys, widget.laptop);
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadFuture = _load();
   }
 
   Future<void> _load() async {
@@ -121,6 +125,9 @@ class _LaptopFavouriteButtonState extends State<LaptopFavouriteButton> {
   }
 
   Future<void> _toggle() async {
+    // Wait for the initial load so it cannot overwrite this toggle
+    // (that made the heart stay grey on the detail page).
+    if (!_loaded) await _loadFuture;
     final added = Favourites.toggle(_keys, widget.laptop);
     setState(() {});
     await UserPreferences.saveFavouriteLaptops(_keys);

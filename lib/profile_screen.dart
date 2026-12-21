@@ -151,6 +151,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Navy text is unreadable on the dark background: use light colours.
+    final headingColor = isDark ? Colors.white : navy;
+    final secondaryColor = isDark ? Colors.white70 : Colors.black54;
+    final accentColor = isDark ? const Color(0xFF7DD3FC) : navy;
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
@@ -205,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: navy, width: 2.5),
+                            border: Border.all(color: accentColor, width: 2.5),
                           ),
                           child: CircleAvatar(
                             radius: 46,
@@ -219,10 +224,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       fit: BoxFit.cover,
                                     ),
                                   )
-                                : const Icon(
+                                : Icon(
                                     Icons.person_rounded,
                                     size: 55,
-                                    color: navy,
+                                    color: headingColor,
                                   ),
                           ),
                         ),
@@ -254,12 +259,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   GestureDetector(
                     onTap: _pickProfileImage,
-                    child: const Text(
+                    child: Text(
                       'Tap to change profile picture',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: navy,
+                        color: accentColor,
                       ),
                     ),
                   ),
@@ -276,18 +281,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : _nameController.text.trim(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
-                            color: navy,
+                            color: headingColor,
                           ),
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.edit_rounded,
                           size: 18,
-                          color: navy,
+                          color: accentColor,
                         ),
                         tooltip: 'Edit name',
                         onPressed: () => _nameFocusNode.requestFocus(),
@@ -297,33 +302,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (_emailController.text.trim().isNotEmpty)
                     Text(
                       _emailController.text.trim(),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.black54,
-                      ),
+                      style: TextStyle(fontSize: 12.5, color: secondaryColor),
                     ),
 
                   const SizedBox(height: 16),
 
-                  const Text(
+                  Text(
                     'Your Profile Details',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: navy,
+                      color: headingColor,
                     ),
                   ),
 
                   const SizedBox(height: 4),
 
-                  const Text(
+                  Text(
                     'Manage and update your personal information',
-                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                    style: TextStyle(color: secondaryColor, fontSize: 13),
                   ),
 
                   const SizedBox(height: 24),
 
                   _buildProfileTextField(
+                    context,
                     controller: _nameController,
                     label: 'Full Name',
                     hint: 'Enter your name',
@@ -335,6 +338,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
 
                   _buildProfileTextField(
+                    context,
                     controller: _emailController,
                     label: 'Email Address',
                     hint: 'Enter your email',
@@ -345,6 +349,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
 
                   _buildProfileTextField(
+                    context,
                     controller: _phoneController,
                     label: 'Phone Number',
                     hint: 'Enter your phone number',
@@ -355,6 +360,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
 
                   _buildProfileTextField(
+                    context,
                     controller: _locationController,
                     label: 'Location',
                     hint: 'Enter your city',
@@ -404,14 +410,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 28),
 
-                  const Align(
+                  Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Account Options',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        color: navy,
+                        color: headingColor,
                       ),
                     ),
                   ),
@@ -422,6 +428,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     FirebaseAuth.instance.currentUser?.email,
                   ))
                     _buildOptionCard(
+                      context,
                       icon: Icons.admin_panel_settings_rounded,
                       title: 'Admin Dashboard',
                       subtitle: 'Listings, orders and reports (admin only)',
@@ -436,6 +443,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.laptop_rounded,
                     title: 'My Listings',
                     subtitle: 'Manage your active laptops',
@@ -450,6 +458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.shopping_bag_outlined,
                     title: 'My Orders',
                     subtitle: 'Track your purchases and payments',
@@ -464,6 +473,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.favorite_rounded,
                     title: 'Favourites',
                     subtitle: 'Laptops you saved with the heart',
@@ -478,10 +488,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     subtitle: 'View latest updates and alerts',
-                    trailing: const NotificationBellButton(onDark: false),
+                    trailing: NotificationBellButton(onDark: isDark),
                     onTap: () {
                       Navigator.push(
                         context,
@@ -493,6 +504,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.chat_bubble_outline_rounded,
                     title: 'Chats',
                     subtitle: 'Messages with buyers and sellers',
@@ -530,28 +542,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               dark
                                   ? Icons.dark_mode_rounded
                                   : Icons.light_mode_rounded,
-                              color: navy,
+                              color: accentColor,
                               size: 22,
                             ),
                           ),
-                          title: const Text(
+                          title: Text(
                             'Dark Mode',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: navy,
+                              color: headingColor,
                             ),
                           ),
                           subtitle: Text(
                             dark
                                 ? 'Dark theme is on'
                                 : 'Switch to a dark theme',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.black54,
+                              color: secondaryColor,
                             ),
                           ),
                           value: dark,
-                          activeThumbColor: navy,
+                          activeThumbColor: accentColor,
                           onChanged: (value) => ThemeController.setDark(value),
                         );
                       },
@@ -559,6 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.help_outline_rounded,
                     title: 'Help & FAQ',
                     subtitle: 'Buying, selling, payments and safety',
@@ -573,6 +586,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.info_outline_rounded,
                     title: 'About Laptop Hub',
                     subtitle: 'What this app is and who made it',
@@ -587,6 +601,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.description_outlined,
                     title: 'Terms & Privacy',
                     subtitle: 'Rules, payments and your data',
@@ -601,6 +616,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   _buildOptionCard(
+                    context,
                     icon: Icons.logout_rounded,
                     title: 'Logout',
                     subtitle: 'Sign out of your account',
@@ -621,10 +637,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 14),
 
-                  const Center(
+                  Center(
                     child: Text(
                       'Laptop Hub • Version 1.0.0',
-                      style: TextStyle(color: Colors.black45, fontSize: 12),
+                      style: TextStyle(color: secondaryColor, fontSize: 12),
                     ),
                   ),
 
@@ -635,7 +651,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  static Widget _buildProfileTextField({
+  static Widget _buildProfileTextField(
+    BuildContext context, {
     required TextEditingController controller,
     required String label,
     required String hint,
@@ -644,6 +661,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     FocusNode? focusNode,
     ValueChanged<String>? onChanged,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final labelColor = isDark ? Colors.white : navy;
+    final fieldColor = isDark ? const Color(0xFF16283D) : Colors.white;
+    final accentColor = isDark ? const Color(0xFF7DD3FC) : navy;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -653,17 +674,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: 5,
               height: 14,
               decoration: BoxDecoration(
-                color: navy,
+                color: accentColor,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
-                color: navy,
+                color: labelColor,
               ),
             ),
           ],
@@ -671,7 +692,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: fieldColor,
             borderRadius: BorderRadius.circular(14),
             boxShadow: const [
               BoxShadow(
@@ -686,33 +707,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
             keyboardType: keyboardType,
             focusNode: focusNode,
             onChanged: onChanged,
+            style: TextStyle(color: labelColor, fontSize: 14),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(
-                color: Color(0xFF94A3B8),
+              hintStyle: TextStyle(
+                color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
                 fontSize: 13,
               ),
               prefixIcon: Container(
                 margin: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEBF3FA),
+                  color: isDark
+                      ? const Color(0xFF1E3A56)
+                      : const Color(0xFFEBF3FA),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: navy, size: 20),
+                child: Icon(icon, color: accentColor, size: 20),
               ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: fieldColor,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF2A415C)
+                      : const Color(0xFFE2E8F0),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: navy, width: 1.5),
+                borderSide: BorderSide(color: accentColor, width: 1.5),
               ),
             ),
           ),
@@ -721,7 +749,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  static Widget _buildOptionCard({
+  static Widget _buildOptionCard(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String subtitle,
@@ -729,6 +758,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Color iconColor = navy,
     Widget? trailing,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveIconColor = iconColor == Colors.red
+        ? Colors.red
+        : (isDark ? const Color(0xFF7DD3FC) : navy);
     return Card(
       elevation: 2,
       margin: const EdgeInsets.only(bottom: 10),
@@ -738,28 +771,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1),
+            color: effectiveIconColor.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, color: iconColor, size: 22),
+          child: Icon(icon, color: effectiveIconColor, size: 22),
         ),
         title: Text(
           title,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: iconColor == Colors.red ? Colors.red : navy,
+            color: iconColor == Colors.red
+                ? Colors.red
+                : (isDark ? Colors.white : navy),
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white70 : Colors.black54,
+          ),
         ),
         trailing:
             trailing ??
-            const Icon(
+            Icon(
               Icons.arrow_forward_ios_rounded,
               size: 14,
-              color: Colors.grey,
+              color: isDark ? Colors.white54 : Colors.grey,
             ),
         onTap: onTap,
       ),

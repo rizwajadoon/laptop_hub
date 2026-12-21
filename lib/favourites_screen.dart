@@ -20,6 +20,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   static const Color navy = Color(0xFF173B63);
   Set<String> _favouriteKeys = {};
   bool _loaded = false;
+  // Cached so rebuilds do not resubscribe and flash the loading spinner.
+  late final Stream<List<Laptop>> _laptopsStream =
+      LaptopRepository.getLaptopsStream();
 
   @override
   void initState() {
@@ -57,7 +60,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       body: !_loaded
           ? const Center(child: CircularProgressIndicator(color: navy))
           : StreamBuilder<List<Laptop>>(
-              stream: LaptopRepository.getLaptopsStream(),
+              stream: _laptopsStream,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(

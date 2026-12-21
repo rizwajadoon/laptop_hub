@@ -33,6 +33,13 @@ class _HomeScreenState extends State<HomeScreen> {
   int _bottomNavIndex = 0;
   bool _isGridView = true;
   String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  // Cache the stream: creating a new stream on every build made
+  // StreamBuilder resubscribe and flash the loading state, which disposed
+  // the search TextField and stole focus after the first letter.
+  late final Stream<List<Laptop>> _laptopsStream =
+      LaptopRepository.getLaptopsStream();
   String _sortOption = 'Recommended';
   int? _minPrice;
   int? _maxPrice;
@@ -57,6 +64,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadSavedCategoryPreference();
     _loadFavourites();
     _loadRecentlyViewed();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
   }
 
   Future<void> _loadFavourites() async {
@@ -571,7 +585,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: StreamBuilder<List<Laptop>>(
-        stream: LaptopRepository.getLaptopsStream(),
+        stream: _laptopsStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -1039,38 +1053,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Icon(Icons.search_rounded, color: cyanNeon, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextField(
+                  child: HomeSearchField(
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
                     onChanged: (value) {
                       setState(() {
                         _searchQuery = value;
                       });
                     },
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      hintText: 'Search laptops (e.g. M1, i7, RTX)...',
-                      hintStyle: TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12.5,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
+                    onClear: () {
+                      _searchController.clear();
                       setState(() {
                         _searchQuery = '';
                       });
+                      _searchFocusNode.requestFocus();
                     },
-                    child: const Icon(
-                      Icons.cancel,
-                      color: Colors.white60,
-                      size: 18,
-                    ),
                   ),
+                ),
                 const SizedBox(width: 6),
                 Container(
                   margin: const EdgeInsets.only(right: 4),
@@ -2019,6 +2018,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               setState(() {
                 _searchQuery = '';
+                _searchController.clear();
                 _selectedCategoryIndex = 0;
               });
               _clearFilters();
@@ -2034,6 +2034,58 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Home search input. The controller and focus node are owned by the Home
+/// screen state so they survive rebuilds while typing/filtering.
+class HomeSearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  const HomeSearchField({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('home-search-field'),
+            controller: controller,
+            focusNode: focusNode,
+            onChanged: onChanged,
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            decoration: const InputDecoration(
+              hintText: 'Search laptops (e.g. M1, i7, RTX)...',
+              hintStyle: TextStyle(color: Colors.white54, fontSize: 12.5),
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              isDense: true,
+            ),
+          ),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            if (value.text.isEmpty) return const SizedBox.shrink();
+            return GestureDetector(
+              onTap: onClear,
+              child: const Icon(Icons.cancel, color: Colors.white60, size: 18),
+            );
+          },
+        ),
+      ],
     );
   }
 }

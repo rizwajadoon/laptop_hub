@@ -30,9 +30,19 @@ void main() {
       final laptop = _laptop();
       expect(Favourites.isFavourite(keys, laptop), isFalse);
       expect(Favourites.toggle(keys, laptop), isTrue);
-      expect(keys, {'doc1'});
+      expect(keys, {'doc1', 'Acer Aspire 5'});
       expect(Favourites.isFavourite(keys, laptop), isTrue);
       expect(Favourites.toggle(keys, laptop), isFalse);
+      expect(keys, isEmpty);
+    });
+
+    test('own listing favourited without id matches stream copy with id', () {
+      final keys = <String>{};
+      // Copy opened from My Listings may have no document id.
+      expect(Favourites.toggle(keys, _laptop(id: null)), isTrue);
+      // Favourites stream copy carries the id: must still match.
+      expect(Favourites.isFavourite(keys, _laptop()), isTrue);
+      expect(Favourites.toggle(keys, _laptop()), isFalse);
       expect(keys, isEmpty);
     });
 
@@ -131,7 +141,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     expect(find.text('Added to favourites'), findsOneWidget);
-    expect(await UserPreferences.getFavouriteLaptops(), {'doc1'});
+    expect(await UserPreferences.getFavouriteLaptops(), {
+      'doc1',
+      'Acer Aspire 5',
+    });
 
     await tester.tap(find.byType(LaptopFavouriteButton));
     await tester.pumpAndSettle();
