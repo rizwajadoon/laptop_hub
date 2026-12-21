@@ -87,4 +87,35 @@ class MarketplaceLogic {
     }
     return null;
   }
+
+  /// Unread in-app notifications: orders created after [lastSeen].
+  /// When the user has never opened Notifications ([lastSeen] null) every
+  /// order counts; orders without a timestamp only count then.
+  static int unreadNotificationCount(
+    Iterable<DateTime?> orderTimes,
+    DateTime? lastSeen,
+  ) {
+    if (lastSeen == null) return orderTimes.length;
+    return orderTimes.where((t) => t != null && t.isAfter(lastSeen)).length;
+  }
+
+  /// Badge label capped like real apps: 1..99, then "99+".
+  static String badgeLabel(int count) => count > 99 ? '99+' : '$count';
+
+  /// The one Laptop Hub admin account. The dashboard entry and screen are
+  /// gated on this email (client-side UI gate; Firestore rules must also
+  /// protect admin data in production).
+  static const String adminEmail = 'rizwajadoon16@gmail.com';
+
+  static bool isAdminEmail(String? email) =>
+      email != null && email.trim().toLowerCase() == adminEmail;
+
+  /// Order statuses an admin can set from the dashboard.
+  static const List<String> orderStatuses = [
+    'Placed',
+    'Confirmed',
+    'Shipped',
+    'Delivered',
+    'Cancelled',
+  ];
 }

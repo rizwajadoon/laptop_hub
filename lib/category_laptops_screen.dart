@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/favourite_heart_button.dart';
+import 'services/user_preferences.dart';
 import 'laptop_detail_screen.dart';
 
 class CategoryLaptopsScreen extends StatefulWidget {
@@ -20,6 +23,7 @@ class CategoryLaptopsScreen extends StatefulWidget {
 
 class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
   late String _selectedCategory;
+  final Set<String> _favouriteKeys = {};
 
   static const Color navy = Color(0xFF173B63);
   static const Color navyDark = Color(0xFF0D1B2A);
@@ -38,7 +42,28 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedCategory = widget.categoryTitle.isNotEmpty ? widget.categoryTitle : 'All';
+    _selectedCategory = widget.categoryTitle.isNotEmpty
+        ? widget.categoryTitle
+        : 'All';
+    _loadFavourites();
+  }
+
+  Future<void> _loadFavourites() async {
+    final keys = await UserPreferences.getFavouriteLaptops();
+    if (mounted) {
+      setState(() {
+        _favouriteKeys
+          ..clear()
+          ..addAll(keys);
+      });
+    }
+  }
+
+  Future<void> _toggleFavourite(Laptop laptop) async {
+    final added = Favourites.toggle(_favouriteKeys, laptop);
+    setState(() {});
+    await UserPreferences.saveFavouriteLaptops(_favouriteKeys);
+    if (mounted) Favourites.showFeedback(context, added);
   }
 
   List<Laptop> _filterLaptops(List<Laptop> allLaptops) {
@@ -62,7 +87,11 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
           flexibleSpace: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0D1B2A), Color(0xFF173B63), Color(0xFF1B263B)],
+                colors: [
+                  Color(0xFF0D1B2A),
+                  Color(0xFF173B63),
+                  Color(0xFF1B263B),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -87,9 +116,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
         stream: LaptopRepository.getLaptopsStream(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: navy),
-            );
+            return const Center(child: CircularProgressIndicator(color: navy));
           }
 
           if (snapshot.hasError) {
@@ -196,7 +223,10 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           gradient: isSelected
                               ? const LinearGradient(
@@ -281,9 +311,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                             offset: Offset(0, 4),
                           ),
                         ],
-                        border: Border.all(
-                          color: const Color(0xFFE9EEF5),
-                        ),
+                        border: Border.all(color: const Color(0xFFE9EEF5)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Column(
@@ -310,22 +338,30 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                     children: [
                                       if (laptop.isFlash)
                                         Container(
-                                          margin: const EdgeInsets.only(right: 4),
+                                          margin: const EdgeInsets.only(
+                                            right: 4,
+                                          ),
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 5,
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
                                             gradient: const LinearGradient(
-                                              colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
+                                              colors: [
+                                                Color(0xFFFF416C),
+                                                Color(0xFFFF4B2B),
+                                              ],
                                             ),
-                                            borderRadius: BorderRadius.circular(5),
+                                            borderRadius: BorderRadius.circular(
+                                              5,
+                                            ),
                                           ),
                                           child: const Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
-                                                Icons.local_fire_department_rounded,
+                                                Icons
+                                                    .local_fire_department_rounded,
                                                 color: Colors.white,
                                                 size: 10,
                                               ),
@@ -348,8 +384,12 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: navyDark.withValues(alpha: 0.85),
-                                            borderRadius: BorderRadius.circular(6),
+                                            color: navyDark.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
                                           ),
                                           child: Text(
                                             laptop.badge!,
@@ -365,7 +405,12 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                 ),
                                 Center(
                                   child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      10,
+                                      8,
+                                      4,
+                                    ),
                                     child: LaptopImageWidget(
                                       imagePath: laptop.image,
                                       imageBytes: laptop.imageBytes,
@@ -374,6 +419,18 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                       height: 104,
                                       label: laptop.brand,
                                     ),
+                                  ),
+                                ),
+                                // Heart after the image so taps reach it.
+                                Positioned(
+                                  top: 4,
+                                  right: 6,
+                                  child: FavouriteHeartButton(
+                                    isFavourite: Favourites.isFavourite(
+                                      _favouriteKeys,
+                                      laptop,
+                                    ),
+                                    onToggle: () => _toggleFavourite(laptop),
                                   ),
                                 ),
                               ],
@@ -418,7 +475,8 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       laptop.price,
@@ -434,7 +492,9 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                         vertical: 1,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.amber.withValues(alpha: 0.15),
+                                        color: Colors.amber.withValues(
+                                          alpha: 0.15,
+                                        ),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -460,14 +520,17 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.push(
+                                      onPressed: () async {
+                                        await Navigator.push(
                                           context,
                                           MaterialPageRoute(
                                             builder: (context) =>
-                                                LaptopDetailsScreen(laptop: laptop),
+                                                LaptopDetailsScreen(
+                                                  laptop: laptop,
+                                                ),
                                           ),
                                         );
+                                        await _loadFavourites();
                                       },
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: Colors.transparent,
@@ -475,11 +538,14 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                                         foregroundColor: Colors.white,
                                         padding: EdgeInsets.zero,
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                       ),
                                       child: const Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           Text(
                                             'View Details',
@@ -523,11 +589,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.search_off_rounded,
-            size: 50,
-            color: Colors.black26,
-          ),
+          const Icon(Icons.search_off_rounded, size: 50, color: Colors.black26),
           const SizedBox(height: 12),
           const Text(
             'No Laptops Found',

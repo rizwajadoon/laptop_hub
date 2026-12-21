@@ -2,13 +2,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'cart_screen.dart';
 import 'chat_screen.dart';
 import 'login_screen.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
+import 'services/cart_service.dart';
 import 'services/marketplace_logic.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/favourite_heart_button.dart';
 import 'widgets/reviews_section.dart';
 import 'order_confirmation_screen.dart';
 import 'add_product_screen.dart';
@@ -16,10 +21,7 @@ import 'add_product_screen.dart';
 class LaptopDetailsScreen extends StatelessWidget {
   final Laptop laptop;
 
-  const LaptopDetailsScreen({
-    super.key,
-    required this.laptop,
-  });
+  const LaptopDetailsScreen({super.key, required this.laptop});
 
   static const Color navy = Color(0xFF173B63);
 
@@ -82,7 +84,8 @@ class LaptopDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
-    final isOwner = currentUid != null &&
+    final isOwner =
+        currentUid != null &&
         laptop.userId != null &&
         laptop.userId == currentUid;
 
@@ -97,7 +100,11 @@ class LaptopDetailsScreen extends StatelessWidget {
           flexibleSpace: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0D1B2A), Color(0xFF173B63), Color(0xFF1B263B)],
+                colors: [
+                  Color(0xFF0D1B2A),
+                  Color(0xFF173B63),
+                  Color(0xFF1B263B),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -116,6 +123,7 @@ class LaptopDetailsScreen extends StatelessWidget {
             ),
           ),
           actions: [
+            LaptopFavouriteButton(laptop: laptop),
             if (laptop.id != null && isOwner) ...[
               IconButton(
                 icon: const Icon(Icons.edit_outlined, color: Colors.white),
@@ -124,15 +132,17 @@ class LaptopDetailsScreen extends StatelessWidget {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => AddProductScreen(
-                        laptopToEdit: laptop,
-                      ),
+                      builder: (context) =>
+                          AddProductScreen(laptopToEdit: laptop),
                     ),
                   );
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.white,
+                ),
                 tooltip: 'Delete Product',
                 onPressed: () => _confirmDelete(context),
               ),
@@ -156,10 +166,7 @@ class LaptopDetailsScreen extends StatelessWidget {
             const SizedBox(height: 5),
             const Text(
               'View details of our featured laptops.',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.black54,
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.black54),
             ),
             const SizedBox(height: 16),
             LaptopDetailCard(laptop: laptop),
@@ -173,51 +180,72 @@ class LaptopDetailsScreen extends StatelessWidget {
 class LaptopDetailCard extends StatelessWidget {
   final Laptop laptop;
 
-  const LaptopDetailCard({
-    super.key,
-    required this.laptop,
-  });
+  const LaptopDetailCard({super.key, required this.laptop});
 
   static const Color navy = Color(0xFF173B63);
 
-
   Future<void> _copyToClipboard(
-      BuildContext context, String text, String message) async {
+    BuildContext context,
+    String text,
+    String message,
+  ) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: navy),
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message), backgroundColor: navy));
+    }
+  }
+
+  /// Real share sheet (WhatsApp, etc. selectable) with the live app link.
+  /// Clipboard copy is only a fallback if sharing fails/is unavailable.
+  Future<void> _shareListing(BuildContext context) async {
+    final text =
+        '${laptop.name} — ${laptop.price} on Laptop Hub\n'
+        '${laptop.specs} • ${laptop.condition}\n'
+        'View it here: https://laptop-766b8.web.app';
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(text: text, subject: '${laptop.name} on Laptop Hub'),
       );
+      if (result.status == ShareResultStatus.unavailable && context.mounted) {
+        await _copyToClipboard(
+          context,
+          text,
+          'Sharing is not available here. Listing copied — paste it anywhere to share.',
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        await _copyToClipboard(
+          context,
+          text,
+          'Could not open the share sheet. Listing copied — paste it anywhere to share.',
+        );
+      }
     }
   }
 
   void _snack(BuildContext context, String message, [Color color = navy]) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message), backgroundColor: color));
   }
 
   Future<void> _openChat(BuildContext context) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      _snack(context, 'Please log in to chat with the seller.',
-          Colors.orange);
+      _snack(context, 'Please log in to chat with the seller.', Colors.orange);
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
       return;
     }
-    final sellerId = laptop.userId?.trim() ?? '';
-    if (sellerId.isEmpty) {
-      _snack(
-        context,
-        'Seller chat is not available for this featured listing. '
-        'Place an order and the seller will contact you.',
-        Colors.orange,
-      );
-      return;
-    }
+    // Featured/seed listings have no seller account: chat with the
+    // Laptop Hub seller inbox instead of dead-ending.
+    final sellerId = (laptop.userId?.trim().isNotEmpty ?? false)
+        ? laptop.userId!.trim()
+        : 'laptop_hub_seller';
     if (sellerId == user.uid) {
       _snack(context, 'This is your own listing.', Colors.orange);
       return;
@@ -230,7 +258,9 @@ class LaptopDetailCard extends StatelessWidget {
           buyerId: user.uid,
           sellerId: sellerId,
           buyerEmail: user.email,
-          sellerEmail: laptop.sellerEmail,
+          sellerEmail: (laptop.sellerEmail?.trim().isNotEmpty ?? false)
+              ? laptop.sellerEmail
+              : 'Laptop Hub Seller',
         ),
       ),
     );
@@ -299,22 +329,73 @@ class LaptopDetailCard extends StatelessWidget {
       }
       return;
     }
-    final email = laptop.sellerEmail?.trim() ?? '';
-    if (email.isEmpty) {
-      _snack(
-        context,
-        'Seller phone is not listed for this listing. '
-        'Place an order and the seller will contact you.',
-        Colors.orange,
-      );
-      return;
-    }
-    _snack(
+    await _showNoPhoneDialog(context);
+  }
+
+  void _placeOrder(BuildContext context) {
+    Navigator.push(
       context,
-      'Seller phone is not listed — opening email instead.',
-      Colors.orange,
+      MaterialPageRoute(
+        builder: (context) => OrderConfirmationScreen(laptop: laptop),
+      ),
     );
-    await _emailSeller(context);
+  }
+
+  /// Call/WhatsApp on a listing with no seller phone: explain clearly and
+  /// offer working alternatives instead of a dead-end message.
+  Future<void> _showNoPhoneDialog(BuildContext context) async {
+    final email = laptop.sellerEmail?.trim() ?? '';
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.phone_disabled_outlined, color: navy),
+            SizedBox(width: 8),
+            Expanded(child: Text('Seller phone not listed')),
+          ],
+        ),
+        content: const Text(
+          'Seller phone is not listed for this featured listing, so calling '
+          'and WhatsApp are not available. You can still chat with the '
+          'seller here, email them, or place an order and the seller will '
+          'contact you.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+          if (email.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'email'),
+              child: const Text('Email seller'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'order'),
+            child: const Text('Place an order'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'chat'),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+            label: const Text('Chat with seller'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: navy,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case 'chat':
+        await _openChat(context);
+      case 'email':
+        await _emailSeller(context);
+      case 'order':
+        _placeOrder(context);
+    }
   }
 
   Future<void> _reportListing(BuildContext context) async {
@@ -393,7 +474,9 @@ class LaptopDetailCard extends StatelessWidget {
     try {
       await FirebaseFirestore.instance.collection('reports').add({
         'laptopKey': MarketplaceLogic.laptopKey(
-            id: laptop.id, name: laptop.name),
+          id: laptop.id,
+          name: laptop.name,
+        ),
         'laptopId': laptop.id ?? '',
         'laptopName': laptop.name,
         'sellerId': laptop.userId ?? '',
@@ -406,14 +489,19 @@ class LaptopDetailCard extends StatelessWidget {
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (context.mounted) {
-        _snack(context,
-            'Report submitted. Thank you for keeping Laptop Hub safe.',
-            const Color(0xFF059669));
+        _snack(
+          context,
+          'Report submitted. Thank you for keeping Laptop Hub safe.',
+          const Color(0xFF059669),
+        );
       }
     } catch (e) {
       if (context.mounted) {
-        _snack(context,
-            'Report could not be submitted right now: $e', Colors.red);
+        _snack(
+          context,
+          'Report could not be submitted right now: $e',
+          Colors.red,
+        );
       }
     }
   }
@@ -427,13 +515,19 @@ class LaptopDetailCard extends StatelessWidget {
     return Expanded(
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 17, color: navy),
-        label: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.bold,
-            color: navy,
+        icon: Icon(icon, size: 16, color: navy),
+        // Scale down on narrow phones so 'WhatsApp' never overflows its
+        // quarter-width button.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
           ),
         ),
         style: OutlinedButton.styleFrom(
@@ -453,9 +547,7 @@ class LaptopDetailCard extends StatelessWidget {
       color: Colors.white,
       elevation: 4,
       margin: const EdgeInsets.only(bottom: 20),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -473,10 +565,7 @@ class LaptopDetailCard extends StatelessWidget {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFCBD5E1),
-                  width: 1,
-                ),
+                border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
               ),
               child: Stack(
                 children: [
@@ -584,9 +673,7 @@ class LaptopDetailCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFECFDF5),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: const Color(0xFFA7F3D0),
-                        ),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
                       ),
                       child: Text(
                         laptop.price,
@@ -624,8 +711,16 @@ class LaptopDetailCard extends StatelessWidget {
             _specificationRow('Brand', laptop.brand, Icons.business_rounded),
             _specificationRow('RAM', laptop.ram, Icons.memory_rounded),
             _specificationRow('Storage', laptop.storage, Icons.storage_rounded),
-            _specificationRow('Processor', laptop.processor, Icons.speed_rounded),
-            _specificationRow('Condition', laptop.condition, Icons.verified_rounded),
+            _specificationRow(
+              'Processor',
+              laptop.processor,
+              Icons.speed_rounded,
+            ),
+            _specificationRow(
+              'Condition',
+              laptop.condition,
+              Icons.verified_rounded,
+            ),
 
             const SizedBox(height: 14),
 
@@ -671,20 +766,19 @@ class LaptopDetailCard extends StatelessWidget {
                 laptop.sellerEmail!.trim().isNotEmpty) ...[
               Row(
                 children: [
-                  const Icon(Icons.storefront_outlined,
-                      size: 18, color: navy),
+                  const Icon(Icons.storefront_outlined, size: 18, color: navy),
                   const SizedBox(width: 6),
                   Expanded(
                     child: InkWell(
                       onTap: () => _emailSeller(context),
                       child: Text(
-                      'Seller: ${laptop.sellerEmail}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: navy,
-                        decoration: TextDecoration.underline,
-                      ),
+                        'Seller: ${laptop.sellerEmail}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: navy,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
                   ),
@@ -697,20 +791,31 @@ class LaptopDetailCard extends StatelessWidget {
               Row(
                 children: [
                   if ((laptop.location ?? '').trim().isNotEmpty) ...[
-                    const Icon(Icons.location_on_outlined,
-                        size: 16, color: navy),
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 16,
+                      color: navy,
+                    ),
                     const SizedBox(width: 4),
-                    Text(laptop.location!,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Colors.black54)),
+                    Text(
+                      laptop.location!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black54,
+                      ),
+                    ),
                     const SizedBox(width: 14),
                   ],
                   if ((laptop.sellerPhone ?? '').trim().isNotEmpty) ...[
                     const Icon(Icons.phone_outlined, size: 16, color: navy),
                     const SizedBox(width: 4),
-                    Text(laptop.sellerPhone!,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Colors.black54)),
+                    Text(
+                      laptop.sellerPhone!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black54,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -743,17 +848,60 @@ class LaptopDetailCard extends StatelessWidget {
                   context,
                   icon: Icons.share_outlined,
                   label: 'Share',
-                  onPressed: () => _copyToClipboard(
-                    context,
-                    '${laptop.name} — ${laptop.price} on Laptop Hub\n'
-                        '${laptop.specs} • ${laptop.condition}',
-                    'Listing copied — paste it anywhere to share.',
-                  ),
+                  onPressed: () => _shareListing(context),
                 ),
               ],
             ),
 
             const SizedBox(height: 14),
+
+            // Add to Cart
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final added = await CartStore.add(laptop);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        added
+                            ? '${laptop.name} added to cart.'
+                            : '${laptop.name} is already in your cart.',
+                      ),
+                      backgroundColor: navy,
+                      action: SnackBarAction(
+                        label: 'View Cart',
+                        textColor: Colors.white,
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const CartScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.add_shopping_cart_rounded, size: 20),
+                label: const Text(
+                  'Add to Cart',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: navy,
+                  side: const BorderSide(color: navy, width: 1.6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
 
             // Place Order Gradient Button
             SizedBox(
@@ -774,26 +922,11 @@ class LaptopDetailCard extends StatelessWidget {
                   ],
                 ),
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => OrderConfirmationScreen(
-                          laptop: laptop,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 20,
-                  ),
+                  onPressed: () => _placeOrder(context),
+                  icon: const Icon(Icons.shopping_bag_outlined, size: 20),
                   label: const Text(
                     'Place Order Now',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
@@ -813,10 +946,15 @@ class LaptopDetailCard extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: () => _reportListing(context),
-                icon: const Icon(Icons.flag_outlined,
-                    size: 17, color: Colors.red),
-                label: const Text('Report Listing',
-                    style: TextStyle(color: Colors.red)),
+                icon: const Icon(
+                  Icons.flag_outlined,
+                  size: 17,
+                  color: Colors.red,
+                ),
+                label: const Text(
+                  'Report Listing',
+                  style: TextStyle(color: Colors.red),
+                ),
               ),
             ),
 
@@ -829,11 +967,7 @@ class LaptopDetailCard extends StatelessWidget {
     );
   }
 
-  static Widget _specificationRow(
-    String title,
-    String value,
-    IconData icon,
-  ) {
+  static Widget _specificationRow(String title, String value, IconData icon) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Container(
@@ -848,10 +982,7 @@ class LaptopDetailCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 13,
-                color: Colors.black54,
-              ),
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
             const Spacer(),
             Text(

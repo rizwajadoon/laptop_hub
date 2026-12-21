@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+
 import 'laptop_detail_screen.dart';
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/favourite_heart_button.dart';
 import 'widgets/order_card.dart';
 
 /// Laptops the user hearted on Home; persisted via SharedPreferences.
@@ -44,6 +46,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       _favouriteKeys.remove(laptop.name);
     });
     await UserPreferences.saveFavouriteLaptops(_favouriteKeys);
+    if (mounted) Favourites.showFeedback(context, false);
   }
 
   @override
@@ -69,9 +72,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   );
                 }
                 final favourites = (snapshot.data ?? [])
-                    .where((l) =>
-                        _favouriteKeys.contains(keyFor(l)) ||
-                        _favouriteKeys.contains(l.name))
+                    .where(
+                      (l) =>
+                          _favouriteKeys.contains(keyFor(l)) ||
+                          _favouriteKeys.contains(l.name),
+                    )
                     .toList();
                 if (favourites.isEmpty) {
                   return _empty(
@@ -130,14 +135,15 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                           tooltip: 'Remove from favourites',
                           onPressed: () => _remove(laptop),
                         ),
-                        onTap: () {
-                          Navigator.push(
+                        onTap: () async {
+                          await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
                                   LaptopDetailsScreen(laptop: laptop),
                             ),
                           );
+                          await _load();
                         },
                       ),
                     );

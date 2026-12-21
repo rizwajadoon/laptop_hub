@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/favourite_heart_button.dart';
 import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'login_screen.dart';
@@ -93,15 +95,11 @@ class MyListingsScreen extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.vertical(
-                bottom: Radius.circular(20),
-              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
             ),
           ),
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(20),
-            ),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
           ),
           title: const Text(
             'My Listings',
@@ -124,10 +122,7 @@ class MyListingsScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                   boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0A000000),
-                      blurRadius: 10,
-                    ),
+                    BoxShadow(color: Color(0x0A000000), blurRadius: 10),
                   ],
                 ),
                 child: Column(
@@ -209,10 +204,7 @@ class MyListingsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFF173B63),
-                            Color(0xFF24476A),
-                          ],
+                          colors: [Color(0xFF173B63), Color(0xFF24476A)],
                         ),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: const [
@@ -282,9 +274,7 @@ class MyListingsScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                          ),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: const Column(
                           children: [
@@ -322,11 +312,11 @@ class MyListingsScreen extends StatelessWidget {
                         itemCount: laptops.length,
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          mainAxisExtent: 275,
-                        ),
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                              mainAxisExtent: 275,
+                            ),
                         itemBuilder: (context, index) {
                           final laptop = laptops[index];
 
@@ -376,9 +366,9 @@ class MyListingsScreen extends StatelessWidget {
                                               Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 5,
-                                                  vertical: 1.5,
-                                                ),
+                                                      horizontal: 5,
+                                                      vertical: 1.5,
+                                                    ),
                                                 decoration: BoxDecoration(
                                                   color: navyDark.withValues(
                                                     alpha: 0.85,
@@ -401,15 +391,27 @@ class MyListingsScreen extends StatelessWidget {
                                       Center(
                                         child: Padding(
                                           padding: const EdgeInsets.fromLTRB(
-                                              6, 6, 6, 2),
+                                            6,
+                                            6,
+                                            6,
+                                            2,
+                                          ),
                                           child: LaptopImageWidget(
                                             imagePath: laptop.image,
                                             imageBytes: laptop.imageBytes,
                                             fit: BoxFit.contain,
                                             width: double.infinity,
-                                      height: 104,
-                                      label: laptop.brand,
+                                            height: 104,
+                                            label: laptop.brand,
                                           ),
+                                        ),
+                                      ),
+                                      // Heart after the image so taps reach it.
+                                      Positioned(
+                                        top: 4,
+                                        right: 6,
+                                        child: LaptopFavouriteButton(
+                                          laptop: laptop,
                                         ),
                                       ),
                                     ],
@@ -418,8 +420,12 @@ class MyListingsScreen extends StatelessWidget {
 
                                 // Laptop Information & Management Actions
                                 Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    4,
+                                    8,
+                                    6,
+                                  ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     crossAxisAlignment:
@@ -443,8 +449,9 @@ class MyListingsScreen extends StatelessWidget {
                                         ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFEBF3FA),
-                                          borderRadius:
-                                              BorderRadius.circular(3),
+                                          borderRadius: BorderRadius.circular(
+                                            3,
+                                          ),
                                         ),
                                         child: Text(
                                           laptop.specs,
@@ -471,8 +478,7 @@ class MyListingsScreen extends StatelessWidget {
                                             ),
                                           ),
                                           Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
+                                            padding: const EdgeInsets.symmetric(
                                               horizontal: 3.5,
                                               vertical: 0.5,
                                             ),
@@ -509,8 +515,8 @@ class MyListingsScreen extends StatelessWidget {
                                                     MaterialPageRoute(
                                                       builder: (context) =>
                                                           LaptopDetailsScreen(
-                                                        laptop: laptop,
-                                                      ),
+                                                            laptop: laptop,
+                                                          ),
                                                     ),
                                                   );
                                                 },
@@ -521,15 +527,15 @@ class MyListingsScreen extends StatelessWidget {
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                            5),
+                                                          5,
+                                                        ),
                                                   ),
                                                 ),
                                                 child: const Text(
                                                   'View',
                                                   style: TextStyle(
                                                     fontSize: 9.5,
-                                                    fontWeight:
-                                                        FontWeight.bold,
+                                                    fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
                                               ),
@@ -543,8 +549,8 @@ class MyListingsScreen extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (context) =>
                                                       AddProductScreen(
-                                                    laptopToEdit: laptop,
-                                                  ),
+                                                        laptopToEdit: laptop,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -552,8 +558,9 @@ class MyListingsScreen extends StatelessWidget {
                                               width: 24,
                                               height: 24,
                                               decoration: BoxDecoration(
-                                                color: Colors.blue
-                                                    .withValues(alpha: 0.1),
+                                                color: Colors.blue.withValues(
+                                                  alpha: 0.1,
+                                                ),
                                                 borderRadius:
                                                     BorderRadius.circular(5),
                                               ),
@@ -572,8 +579,9 @@ class MyListingsScreen extends StatelessWidget {
                                               width: 24,
                                               height: 24,
                                               decoration: BoxDecoration(
-                                                color: Colors.red
-                                                    .withValues(alpha: 0.1),
+                                                color: Colors.red.withValues(
+                                                  alpha: 0.1,
+                                                ),
                                                 borderRadius:
                                                     BorderRadius.circular(5),
                                               ),

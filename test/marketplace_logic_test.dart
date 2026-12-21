@@ -7,24 +7,39 @@ void main() {
   group('chat id', () {
     test('is deterministic for the same buyer, seller and laptop', () {
       final a = MarketplaceLogic.chatIdFor(
-          laptopId: 'lap1', buyerId: 'buyer1', sellerId: 'seller1');
+        laptopId: 'lap1',
+        buyerId: 'buyer1',
+        sellerId: 'seller1',
+      );
       final b = MarketplaceLogic.chatIdFor(
-          laptopId: 'lap1', buyerId: 'buyer1', sellerId: 'seller1');
+        laptopId: 'lap1',
+        buyerId: 'buyer1',
+        sellerId: 'seller1',
+      );
       expect(a, b);
       expect(a, 'lap1__buyer1__seller1');
     });
 
     test('differs for a different buyer or laptop', () {
       final base = MarketplaceLogic.chatIdFor(
-          laptopId: 'lap1', buyerId: 'buyer1', sellerId: 'seller1');
+        laptopId: 'lap1',
+        buyerId: 'buyer1',
+        sellerId: 'seller1',
+      );
       expect(
         MarketplaceLogic.chatIdFor(
-            laptopId: 'lap1', buyerId: 'buyer2', sellerId: 'seller1'),
+          laptopId: 'lap1',
+          buyerId: 'buyer2',
+          sellerId: 'seller1',
+        ),
         isNot(base),
       );
       expect(
         MarketplaceLogic.chatIdFor(
-            laptopId: 'lap2', buyerId: 'buyer1', sellerId: 'seller1'),
+          laptopId: 'lap2',
+          buyerId: 'buyer1',
+          sellerId: 'seller1',
+        ),
         isNot(base),
       );
     });
@@ -32,7 +47,10 @@ void main() {
     test('sanitizes unsafe characters', () {
       expect(
         MarketplaceLogic.chatIdFor(
-            laptopId: 'a/b', buyerId: 'x@y.com', sellerId: 's 1'),
+          laptopId: 'a/b',
+          buyerId: 'x@y.com',
+          sellerId: 's 1',
+        ),
         'a_b__x_y_com__s_1',
       );
     });
@@ -78,8 +96,7 @@ void main() {
   group('seller phone', () {
     test('accepts Pakistani mobile numbers', () {
       expect(MarketplaceLogic.isValidPakistaniMobile('03001234567'), isTrue);
-      expect(
-          MarketplaceLogic.isValidPakistaniMobile('0300-1234567'), isTrue);
+      expect(MarketplaceLogic.isValidPakistaniMobile('0300-1234567'), isTrue);
     });
 
     test('rejects invalid numbers', () {
@@ -91,22 +108,26 @@ void main() {
 
   group('city filter', () {
     Laptop make(String name, String? city) => Laptop(
-          name: name,
-          specs: '',
-          price: 'Rs. 100,000',
-          image: 'assets/images/L1.jpg',
-          brand: 'Dell',
-          ram: '8GB',
-          storage: '256GB SSD',
-          processor: 'i5',
-          condition: 'Used - Good',
-          category: 'Business',
-          description: '',
-          location: city,
-        );
+      name: name,
+      specs: '',
+      price: 'Rs. 100,000',
+      image: 'assets/images/L1.jpg',
+      brand: 'Dell',
+      ram: '8GB',
+      storage: '256GB SSD',
+      processor: 'i5',
+      condition: 'Used - Good',
+      category: 'Business',
+      description: '',
+      location: city,
+    );
 
     test('filters by city case-insensitively', () {
-      final laptops = [make('A', 'Lahore'), make('B', 'Karachi'), make('C', null)];
+      final laptops = [
+        make('A', 'Lahore'),
+        make('B', 'Karachi'),
+        make('C', null),
+      ];
       final result = LaptopFilter.apply(laptops, city: 'lahore');
       expect(result.map((l) => l.name), ['A']);
     });
@@ -115,8 +136,7 @@ void main() {
       final laptops = [make('A', 'Lahore'), make('B', 'Karachi')];
       expect(LaptopFilter.apply(laptops).length, 2);
       expect(
-        LaptopFilter.apply(laptops, searchQuery: 'karachi')
-            .map((l) => l.name),
+        LaptopFilter.apply(laptops, searchQuery: 'karachi').map((l) => l.name),
         ['B'],
       );
     });
@@ -147,6 +167,55 @@ void main() {
       expect(MarketplaceLogic.toInternationalPkPhone('123'), isNull);
       expect(MarketplaceLogic.toInternationalPkPhone(''), isNull);
       expect(MarketplaceLogic.toInternationalPkPhone('02134567890'), isNull);
+    });
+  });
+
+  group('notification badge', () {
+    final seen = DateTime(2026, 12, 21, 12);
+    test('never opened counts every order', () {
+      expect(
+        MarketplaceLogic.unreadNotificationCount([
+          DateTime(2026, 12, 20),
+          null,
+          DateTime(2026, 12, 21),
+        ], null),
+        3,
+      );
+    });
+    test('only orders after last seen count', () {
+      expect(
+        MarketplaceLogic.unreadNotificationCount([
+          DateTime(2026, 12, 21, 11),
+          DateTime(2026, 12, 21, 12, 30),
+          null,
+        ], seen),
+        1,
+      );
+      expect(MarketplaceLogic.unreadNotificationCount([], seen), 0);
+    });
+    test('badge label caps at 99+', () {
+      expect(MarketplaceLogic.badgeLabel(3), '3');
+      expect(MarketplaceLogic.badgeLabel(99), '99');
+      expect(MarketplaceLogic.badgeLabel(150), '99+');
+    });
+  });
+
+  group('admin gate', () {
+    test('only the admin email passes, case-insensitive', () {
+      expect(MarketplaceLogic.isAdminEmail('rizwajadoon16@gmail.com'), isTrue);
+      expect(MarketplaceLogic.isAdminEmail('RizwaJadoon16@Gmail.com'), isTrue);
+      expect(MarketplaceLogic.isAdminEmail('someone@example.com'), isFalse);
+      expect(MarketplaceLogic.isAdminEmail(null), isFalse);
+      expect(MarketplaceLogic.isAdminEmail(''), isFalse);
+    });
+    test('order statuses cover the full lifecycle', () {
+      expect(MarketplaceLogic.orderStatuses, [
+        'Placed',
+        'Confirmed',
+        'Shipped',
+        'Delivered',
+        'Cancelled',
+      ]);
     });
   });
 }

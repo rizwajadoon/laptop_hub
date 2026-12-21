@@ -6,12 +6,14 @@ import 'models/laptop_repository.dart';
 import 'services/laptop_filter.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/favourite_heart_button.dart';
+import 'cart_screen.dart';
+import 'widgets/notification_bell.dart';
 import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'profile_screen.dart';
 import 'category_laptops_screen.dart';
 import 'favourites_screen.dart';
-import 'notifications_screen.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -136,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     await _loadRecentlyViewed();
+    await _loadFavourites();
   }
 
   Widget _buildRecentlyViewed(List<Laptop> allLaptops) {
@@ -199,15 +202,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Center(
-                        child: LaptopImageWidget(
-                          imagePath: laptop.image,
-                          imageBytes: laptop.imageBytes,
-                          fit: BoxFit.contain,
-                          height: 58,
-                          width: double.infinity,
-                          label: laptop.brand,
-                        ),
+                      Stack(
+                        children: [
+                          Center(
+                            child: LaptopImageWidget(
+                              imagePath: laptop.image,
+                              imageBytes: laptop.imageBytes,
+                              fit: BoxFit.contain,
+                              height: 58,
+                              width: double.infinity,
+                              label: laptop.brand,
+                            ),
+                          ),
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: FavouriteHeartButton(
+                              isFavourite: _isFavourite(laptop),
+                              onToggle: () => _toggleFavorite(laptop),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -471,9 +486,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 selected: tempCity == city,
                                 selectedColor: navy,
                                 labelStyle: TextStyle(
-                                  color: tempCity == city
-                                      ? Colors.white
-                                      : navy,
+                                  color: tempCity == city ? Colors.white : navy,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 onSelected: (_) =>
@@ -548,16 +561,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _toggleFavorite(Laptop laptop) async {
-    final key = _favouriteKey(laptop);
-    setState(() {
-      if (_isFavourite(laptop)) {
-        _favoriteKeys.remove(key);
-        _favoriteKeys.remove(laptop.name);
-      } else {
-        _favoriteKeys.add(key);
-      }
-    });
+    final added = Favourites.toggle(_favoriteKeys, laptop);
+    setState(() {});
     await UserPreferences.saveFavouriteLaptops(_favoriteKeys);
+    if (mounted) Favourites.showFeedback(context, added);
   }
 
   @override
@@ -648,63 +655,64 @@ class _HomeScreenState extends State<HomeScreen> {
               // then rebuilds with the latest listings.
               await LaptopRepository.seedInitialDataIfEmpty();
               try {
-                await LaptopRepository.getLaptops()
-                    .timeout(const Duration(seconds: 10));
+                await LaptopRepository.getLaptops().timeout(
+                  const Duration(seconds: 10),
+                );
               } catch (_) {
                 // Stream error state already covers failures.
               }
               if (mounted) setState(() {});
             },
             child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              // Custom Unique Header Bar
-              SliverToBoxAdapter(
-                child: _buildUniqueHeader(context, allLaptops),
-              ),
-
-              // Content Padding Block
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    const SizedBox(height: 16),
-
-                    // Promotional Hero Showcase Card
-                    _buildPromoHeroBanner(context),
-
-                    const SizedBox(height: 18),
-
-                    _buildRecentlyViewed(allLaptops),
-
-                    // Category Filter Quick Bar Header
-                    _buildCategoryHeaderSection(),
-
-                    const SizedBox(height: 12),
-
-                    // Horizontal Scrollable Category Filter Pills
-                    _buildCategoryChipsRow(),
-
-                    const SizedBox(height: 18),
-
-                    // View Switcher & Result Count Header
-                    _buildResultsActionBar(displayedLaptops.length),
-
-                    const SizedBox(height: 14),
-
-                    // Products Layout (Grid or List view)
-                    if (displayedLaptops.isEmpty)
-                      _buildEmptyState()
-                    else if (_isGridView)
-                      _buildLaptopsGrid(displayedLaptops)
-                    else
-                      _buildLaptopsList(displayedLaptops),
-
-                    const SizedBox(height: 24),
-                  ]),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                // Custom Unique Header Bar
+                SliverToBoxAdapter(
+                  child: _buildUniqueHeader(context, allLaptops),
                 ),
-              ),
-            ],
+
+                // Content Padding Block
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      const SizedBox(height: 16),
+
+                      // Promotional Hero Showcase Card
+                      _buildPromoHeroBanner(context),
+
+                      const SizedBox(height: 18),
+
+                      _buildRecentlyViewed(allLaptops),
+
+                      // Category Filter Quick Bar Header
+                      _buildCategoryHeaderSection(),
+
+                      const SizedBox(height: 12),
+
+                      // Horizontal Scrollable Category Filter Pills
+                      _buildCategoryChipsRow(),
+
+                      const SizedBox(height: 18),
+
+                      // View Switcher & Result Count Header
+                      _buildResultsActionBar(displayedLaptops.length),
+
+                      const SizedBox(height: 14),
+
+                      // Products Layout (Grid or List view)
+                      if (displayedLaptops.isEmpty)
+                        _buildEmptyState()
+                      else if (_isGridView)
+                        _buildLaptopsGrid(displayedLaptops)
+                      else
+                        _buildLaptopsList(displayedLaptops),
+
+                      const SizedBox(height: 24),
+                    ]),
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -959,19 +967,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                   const SizedBox(width: 8),
-                  _headerIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Notifications',
-                    hasBadge: true,
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const NotificationsScreen(),
-                        ),
-                      );
-                    },
-                  ),
+                  const CartIconButton(),
+                  const SizedBox(width: 8),
+                  const NotificationBellButton(),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () {
@@ -1634,35 +1632,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
 
-                    // Favorite Heart Button (Right top)
-                    Positioned(
-                      top: 4,
-                      right: 6,
-                      child: GestureDetector(
-                        onTap: () => _toggleFavorite(laptop),
-                        child: Container(
-                          padding: const EdgeInsets.all(3.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            shape: BoxShape.circle,
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1A000000),
-                                blurRadius: 4,
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            isFav
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 14,
-                            color: isFav ? Colors.red : Colors.grey,
-                          ),
-                        ),
-                      ),
-                    ),
-
                     // Product Image (Larger & Centered, BoxFit.contain)
                     Center(
                       child: Padding(
@@ -1675,6 +1644,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           height: 120,
                           label: laptop.brand,
                         ),
+                      ),
+                    ),
+
+                    // Favorite Heart Button (Right top) — MUST stay after
+                    // the image in the Stack so the full-width image does
+                    // not cover its tap area.
+                    Positioned(
+                      top: 4,
+                      right: 6,
+                      child: FavouriteHeartButton(
+                        isFavourite: isFav,
+                        onToggle: () => _toggleFavorite(laptop),
                       ),
                     ),
                   ],
@@ -1910,15 +1891,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
-                          GestureDetector(
-                            onTap: () => _toggleFavorite(laptop),
-                            child: Icon(
-                              isFav
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
-                              size: 18,
-                              color: isFav ? Colors.red : Colors.grey,
-                            ),
+                          FavouriteHeartButton(
+                            isFavourite: isFav,
+                            onToggle: () => _toggleFavorite(laptop),
                           ),
                         ],
                       ),

@@ -10,6 +10,8 @@ class UserPreferences {
   static const String _keyFavouriteLaptops = 'favourite_laptops';
   static const String _keyDarkMode = 'dark_mode';
   static const String _keyRecentlyViewed = 'recently_viewed_laptops';
+  static const String _keyNotificationsLastSeen = 'notifications_last_seen_';
+  static const String _keyCartLaptops = 'cart_laptops';
 
   static Future<void> saveUserName(String name) async {
     final prefs = await SharedPreferences.getInstance();
@@ -108,5 +110,35 @@ class UserPreferences {
     recent.remove(key);
     recent.insert(0, key);
     await prefs.setStringList(_keyRecentlyViewed, recent.take(10).toList());
+  }
+
+  /// When this user last opened Notifications (per account), used for the
+  /// bell badge unread count. Null means never opened.
+  static Future<DateTime?> getNotificationsLastSeen(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    final millis = prefs.getInt('$_keyNotificationsLastSeen$uid');
+    return millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  static Future<void> saveNotificationsLastSeen(
+    String uid,
+    DateTime when,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      '$_keyNotificationsLastSeen$uid',
+      when.millisecondsSinceEpoch,
+    );
+  }
+
+  /// Cart laptop keys (document id when available, otherwise name).
+  static Future<List<String>> getCartLaptops() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_keyCartLaptops) ?? const [];
+  }
+
+  static Future<void> saveCartLaptops(List<String> keys) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_keyCartLaptops, keys);
   }
 }

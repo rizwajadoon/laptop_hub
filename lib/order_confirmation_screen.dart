@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'models/laptop.dart';
 import 'services/payment_validation.dart';
+import 'services/cart_service.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
 
 class OrderConfirmationScreen extends StatefulWidget {
   final Laptop? laptop;
+
+  /// When checking out from the cart: one order document is created per
+  /// laptop and the cart is cleared after a successful order.
+  final List<Laptop> cartLaptops;
   final String name;
   final String image;
   final String price;
@@ -20,6 +26,7 @@ class OrderConfirmationScreen extends StatefulWidget {
   const OrderConfirmationScreen({
     super.key,
     this.laptop,
+    this.cartLaptops = const [],
     this.name = 'MacBook Air',
     this.image = 'assets/images/L1.jpg',
     this.price = 'Rs. 145,000',
@@ -44,21 +51,30 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
   final TextEditingController _cardNumberController = TextEditingController();
   final TextEditingController _cardExpiryController = TextEditingController();
   final TextEditingController _cardCvvController = TextEditingController();
-  final TextEditingController _bankAccountController =
-      TextEditingController();
+  final TextEditingController _bankAccountController = TextEditingController();
 
   String _selectedPaymentMethod = 'Cash on Delivery / Pay on Meetup';
   bool _isSubmitting = false;
 
   static const Color navy = Color(0xFF173B63);
 
-  String get _name => widget.laptop?.name ?? widget.name;
-  String get _image => widget.laptop?.image ?? widget.image;
-  String get _price => widget.laptop?.price ?? widget.price;
+  String get _name => _isCart
+      ? '${widget.cartLaptops.first.name}'
+            '${widget.cartLaptops.length > 1 ? ' + ${widget.cartLaptops.length - 1} more' : ''}'
+      : (widget.laptop?.name ?? widget.name);
+  String get _image => _isCart
+      ? widget.cartLaptops.first.image
+      : (widget.laptop?.image ?? widget.image);
+  String get _price =>
+      _isCart ? _totalPrice : (widget.laptop?.price ?? widget.price);
   String get _brand => widget.laptop?.brand ?? widget.brand;
   String get _ram => widget.laptop?.ram ?? widget.ram;
   String get _storage => widget.laptop?.storage ?? widget.storage;
   String get _condition => widget.laptop?.condition ?? widget.condition;
+  bool get _isCart => widget.cartLaptops.isNotEmpty;
+  int get _cartSubtotal => CartLogic.subtotal(widget.cartLaptops);
+  String get _totalPrice =>
+      _isCart ? CartLogic.formatRs(_cartSubtotal) : _price;
 
   @override
   void initState() {
@@ -115,40 +131,49 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
       final buyerAddress = _addressController.text.trim();
       final currentUser = FirebaseAuth.instance.currentUser;
 
-      // Create Order Document in Firestore
-      final orderRef =
-          await FirebaseFirestore.instance.collection('orders').add({
-        'laptopId': widget.laptop?.id ?? '',
-        'laptopName': _name,
-        'laptopPrice': _price,
-        'laptopImage': _image,
-        'brand': _brand,
-        'sellerUserId': widget.laptop?.userId ?? '',
-        'sellerEmail': widget.laptop?.sellerEmail ?? '',
-        'buyerUserId': currentUser?.uid ?? 'guest',
-        'buyerEmail': currentUser?.email ?? '',
-        'buyerName': buyerName,
-        'buyerPhone': buyerPhone,
-        'buyerCity': buyerCity,
-        'buyerAddress': buyerAddress,
-        'paymentMethod': _selectedPaymentMethod,
-        'paymentStatus': _paymentStatus,
-        // Wallet/bank account the buyer paid from (never full card details).
-        if (_isWallet)
-          'paymentAccount':
-              PaymentValidation.normalizeMobile(_walletController.text),
-        if (_isBank) 'paymentAccount': _bankAccountController.text.trim(),
-        // Only the last 4 digits are stored; full number and CVV never leave
-        // this screen.
-        if (_isCard)
-          'cardLast4':
-              PaymentValidation.cardLast4(_cardNumberController.text),
-        'status': 'Confirmed',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      // Create one order document per laptop (single buy or cart).
+      final items = _isCart ? widget.cartLaptops : <Laptop?>[widget.laptop];
+      String firstOrderId = '';
+      for (final item in items) {
+        final orderRef = await FirebaseFirestore.instance
+            .collection('orders')
+            .add({
+              'laptopId': item?.id ?? '',
+              'laptopName': item?.name ?? _name,
+              'laptopPrice': item?.price ?? _price,
+              'laptopImage': item?.image ?? _image,
+              'brand': item?.brand ?? _brand,
+              'sellerUserId': item?.userId ?? '',
+              'sellerEmail': item?.sellerEmail ?? '',
+              'buyerUserId': currentUser?.uid ?? 'guest',
+              'buyerEmail': currentUser?.email ?? '',
+              'buyerName': buyerName,
+              'buyerPhone': buyerPhone,
+              'buyerCity': buyerCity,
+              'buyerAddress': buyerAddress,
+              'paymentMethod': _selectedPaymentMethod,
+              'paymentStatus': _paymentStatus,
+              // Wallet/bank account the buyer paid from (never full card details).
+              if (_isWallet)
+                'paymentAccount': PaymentValidation.normalizeMobile(
+                  _walletController.text,
+                ),
+              if (_isBank) 'paymentAccount': _bankAccountController.text.trim(),
+              // Only the last 4 digits are stored; full number and CVV never
+              // leave this screen.
+              if (_isCard)
+                'cardLast4': PaymentValidation.cardLast4(
+                  _cardNumberController.text,
+                ),
+              'status': 'Confirmed',
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+        if (firstOrderId.isEmpty) firstOrderId = orderRef.id;
+      }
+      if (_isCart) await CartStore.clear();
 
       if (mounted) {
-        _showSuccessDialog(orderRef.id, buyerName, buyerPhone, buyerAddress);
+        _showSuccessDialog(firstOrderId, buyerName, buyerPhone, buyerAddress);
       }
     } catch (e) {
       debugPrint('Error placing order: $e');
@@ -179,9 +204,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Column(
           children: [
             Container(
@@ -302,7 +325,11 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
           flexibleSpace: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0D1B2A), Color(0xFF173B63), Color(0xFF1B263B)],
+                colors: [
+                  Color(0xFF0D1B2A),
+                  Color(0xFF173B63),
+                  Color(0xFF1B263B),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -331,10 +358,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                   SizedBox(height: 16),
                   Text(
                     'Placing your order...',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: navy,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: navy),
                   ),
                 ],
               ),
@@ -362,10 +386,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                               offset: Offset(0, 5),
                             ),
                           ],
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 3,
-                          ),
+                          border: Border.all(color: Colors.white, width: 3),
                         ),
                         child: const Icon(
                           Icons.shopping_bag_rounded,
@@ -610,7 +631,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                               inputFormatters: [_CardNumberFormatter()],
                               validator: (val) {
                                 if (!PaymentValidation.isValidCardNumber(
-                                    val ?? '')) {
+                                  val ?? '',
+                                )) {
                                   return 'Enter a valid card number';
                                 }
                                 return null;
@@ -627,7 +649,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                       inputFormatters: [_ExpiryFormatter()],
                                       validator: (val) {
                                         if (!PaymentValidation.isValidExpiry(
-                                            val ?? '')) {
+                                          val ?? '',
+                                        )) {
                                           return 'Use a future MM/YY';
                                         }
                                         return null;
@@ -651,7 +674,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                       ],
                                       validator: (val) {
                                         if (!PaymentValidation.isValidCvv(
-                                            val ?? '')) {
+                                          val ?? '',
+                                        )) {
                                           return '3-digit CVV';
                                         }
                                         return null;
@@ -672,7 +696,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                 'Demo/test payment only — no real charge. '
                                 'Only the last 4 digits are saved with your order.',
                                 style: TextStyle(
-                                    fontSize: 11.5, color: Colors.black54),
+                                  fontSize: 11.5,
+                                  color: Colors.black54,
+                                ),
                               ),
                             ),
                           ],
@@ -716,8 +742,11 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.shield_outlined,
-                                  color: Color(0xFFD97706), size: 20),
+                              Icon(
+                                Icons.shield_outlined,
+                                color: Color(0xFFD97706),
+                                size: 20,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Stay Safe — Laptop Hub Tips',
@@ -764,9 +793,18 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                       ),
                       child: Column(
                         children: [
+                          if (_isCart)
+                            for (final item in widget.cartLaptops)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: OrderSummaryRow(
+                                  title: item.name,
+                                  amount: item.price,
+                                ),
+                              ),
                           OrderSummaryRow(
-                            title: 'Product Price',
-                            amount: _price,
+                            title: _isCart ? 'Subtotal' : 'Product Price',
+                            amount: _totalPrice,
                           ),
                           const Divider(height: 20),
                           const OrderSummaryRow(
@@ -776,7 +814,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                           const Divider(height: 20),
                           OrderSummaryRow(
                             title: 'Total Payable',
-                            amount: _price,
+                            amount: _totalPrice,
                             bold: true,
                           ),
                         ],
@@ -803,7 +841,10 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         ),
                         child: ElevatedButton.icon(
                           onPressed: _placeOrder,
-                          icon: const Icon(Icons.check_circle_rounded, size: 22),
+                          icon: const Icon(
+                            Icons.check_circle_rounded,
+                            size: 22,
+                          ),
                           label: const Text(
                             'Confirm & Place Order',
                             style: TextStyle(
@@ -850,8 +891,10 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
         prefixIcon: Icon(icon, color: navy),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -880,15 +923,17 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
   }
 
   InputDecoration _paymentFieldDecoration(
-      String label, String hint, IconData icon) {
+    String label,
+    String hint,
+    IconData icon,
+  ) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon, color: navy),
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -947,23 +992,20 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
       },
       child: RadioListTile<String>(
         value: value,
-      activeColor: navy,
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-          color: isSelected ? navy : Colors.black87,
-          fontSize: 14,
+        activeColor: navy,
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            color: isSelected ? navy : Colors.black87,
+            fontSize: 14,
+          ),
         ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12, color: Colors.black54),
-      ),
-        secondary: Icon(
-          icon,
-          color: isSelected ? navy : Colors.grey,
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
+        secondary: Icon(icon, color: isSelected ? navy : Colors.grey),
       ),
     );
   }
@@ -973,7 +1015,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
 class _CardNumberFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final formatted = PaymentValidation.formatCardNumber(newValue.text);
     return TextEditingValue(
       text: formatted,
@@ -986,7 +1030,9 @@ class _CardNumberFormatter extends TextInputFormatter {
 class _ExpiryFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final formatted = PaymentValidation.formatExpiry(newValue.text);
     return TextEditingValue(
       text: formatted,

@@ -365,6 +365,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Phone-height screens get a compact layout so Login fits without
+  /// scrolling (e.g. 360x740, 390x844).
+  bool get _compact => MediaQuery.sizeOf(context).height < 900;
+
+  /// Sign Up has two extra fields, so phone screens go extra tight there
+  /// to still fit one screen without scrolling.
+  bool get _tight => _compact && !isLogin;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -406,36 +414,43 @@ class _LoginScreenState extends State<LoginScreen> {
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    _tight ? 6 : (_compact ? 10 : 18),
+                    20,
+                    _tight ? 8 : (_compact ? 12 : 24),
+                  ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 460),
                     child: Column(
                       children: [
                         _buildBrandHeader(),
-                        const SizedBox(height: 22),
+                        SizedBox(height: _compact ? 6 : 22),
                         _buildAuthCard(),
-                        const SizedBox(height: 16),
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.lock_rounded,
-                              size: 13,
-                              color: Colors.white60,
-                            ),
-                            SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                'Your account is protected with secure Firebase Authentication',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white60,
-                                  fontSize: 11,
+                        if (!_compact) ...[
+                          const SizedBox(height: 16),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 13,
+                                color: Colors.white60,
+                              ),
+                              SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'Your account is protected with secure Firebase Authentication',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -451,38 +466,43 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildBrandHeader() {
     return Column(
       children: [
-        Container(
-          height: 84,
-          width: 84,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Colors.white, Color(0xFFE0F2F1)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: teal.withValues(alpha: 0.45),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
+        if (!_tight)
+          Container(
+            height: _tight ? 34 : (_compact ? 44 : 84),
+            width: _tight ? 34 : (_compact ? 44 : 84),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Colors.white, Color(0xFFE0F2F1)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.7),
-              width: 1.5,
+              borderRadius: BorderRadius.circular(_compact ? 18 : 26),
+              boxShadow: [
+                BoxShadow(
+                  color: teal.withValues(alpha: 0.45),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.7),
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              Icons.laptop_mac_rounded,
+              size: _tight ? 22 : (_compact ? 30 : 46),
+              color: navy,
             ),
           ),
-          child: const Icon(Icons.laptop_mac_rounded, size: 46, color: navy),
-        ),
-        const SizedBox(height: 14),
+        if (!_tight) SizedBox(height: _compact ? 8 : 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
+            Text(
               'Laptop',
               style: TextStyle(
-                fontSize: 32,
+                fontSize: _tight ? 20 : (_compact ? 25 : 32),
                 fontWeight: FontWeight.w900,
                 color: Colors.white,
                 letterSpacing: 0.5,
@@ -508,27 +528,30 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Your Trusted Used Laptop Marketplace',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
+        if (!_tight) SizedBox(height: _compact ? 3 : 6),
+        if (!_tight)
+          Text(
+            'Your Trusted Used Laptop Marketplace',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: _compact ? 12 : 13,
+              fontWeight: FontWeight.w400,
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _trustChip(Icons.verified_rounded, 'Verified sellers'),
-            _trustChip(Icons.payments_rounded, 'Secure payments'),
-            _trustChip(Icons.fact_check_rounded, 'Quality checked'),
-          ],
-        ),
+        if (!_compact) ...[
+          SizedBox(height: _tight ? 6 : (_compact ? 10 : 14)),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _trustChip(Icons.verified_rounded, 'Verified sellers'),
+              _trustChip(Icons.payments_rounded, 'Secure payments'),
+              _trustChip(Icons.fact_check_rounded, 'Quality checked'),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -566,30 +589,37 @@ class _LoginScreenState extends State<LoginScreen> {
       shadowColor: const Color(0x59000000),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          _tight ? 10 : (_compact ? 14 : 20),
+          20,
+          _tight ? 6 : (_compact ? 10 : 18),
+        ),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildTabs(),
-              const SizedBox(height: 20),
+              SizedBox(height: _tight ? 6 : (_compact ? 10 : 20)),
               Text(
                 isLogin ? 'Welcome Back!' : 'Create Account',
-                style: const TextStyle(
-                  fontSize: 23,
+                style: TextStyle(
+                  fontSize: _tight ? 18 : (_compact ? 20 : 23),
                   fontWeight: FontWeight.w900,
                   color: navy,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                isLogin
-                    ? 'Log in to buy, sell and manage your laptops.'
-                    : 'Join Laptop Hub to buy and sell used laptops safely.',
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
-              ),
-              const SizedBox(height: 18),
+              if (!_tight) ...[
+                const SizedBox(height: 4),
+                Text(
+                  isLogin
+                      ? 'Log in to buy, sell and manage your laptops.'
+                      : 'Join Laptop Hub to buy and sell used laptops safely.',
+                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                ),
+              ],
+              SizedBox(height: _tight ? 6 : (_compact ? 10 : 18)),
               if (!isLogin) ...[
                 _buildLoginTextField(
                   controller: _nameController,
@@ -598,7 +628,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   icon: Icons.person_outline_rounded,
                   textInputAction: TextInputAction.next,
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: _tight ? 6 : (_compact ? 10 : 14)),
               ],
               _buildLoginTextField(
                 controller: _emailController,
@@ -608,7 +638,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: _tight ? 6 : (_compact ? 10 : 14)),
               _buildLoginTextField(
                 controller: _passwordController,
                 label: 'Password',
@@ -653,7 +683,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               if (!isLogin) ...[
-                const SizedBox(height: 14),
+                SizedBox(height: _tight ? 6 : (_compact ? 10 : 14)),
                 _buildLoginTextField(
                   controller: _confirmPasswordController,
                   label: 'Confirm Password',
@@ -736,10 +766,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   foreground: const Color(0xFF991B1B),
                 ),
               ],
-              const SizedBox(height: 20),
+              SizedBox(height: _tight ? 6 : (_compact ? 10 : 20)),
               SizedBox(
                 width: double.infinity,
-                height: 52,
+                height: _tight ? 42 : (_compact ? 46 : 52),
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -795,7 +825,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: _tight ? 5 : (_compact ? 8 : 16)),
               Row(
                 children: [
                   const Expanded(child: Divider()),
@@ -813,10 +843,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Expanded(child: Divider()),
                 ],
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: _tight ? 6 : (_compact ? 10 : 14)),
               SizedBox(
                 width: double.infinity,
-                height: 52,
+                height: _tight ? 42 : (_compact ? 46 : 52),
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _continueWithGoogle,
                   icon: Container(
@@ -925,7 +955,9 @@ class _LoginScreenState extends State<LoginScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(vertical: 11),
+          padding: EdgeInsets.symmetric(
+            vertical: _tight ? 6 : (_compact ? 8 : 11),
+          ),
           decoration: BoxDecoration(
             gradient: selected
                 ? const LinearGradient(colors: [navy, Color(0xFF0F766E)])
@@ -955,7 +987,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Live strong-password checklist + strength meter (Sign Up only).
+  /// Compact password feedback (Sign Up only): one slim strength bar with
+  /// a short label, plus small requirement chips that tick green when met.
   Widget _buildPasswordChecklist() {
     final password = _passwordController.text;
     final rules = PasswordValidation.evaluate(password);
@@ -966,112 +999,83 @@ class _LoginScreenState extends State<LoginScreen> {
       3 => const Color(0xFFF59E0B),
       _ => const Color(0xFFEF4444),
     };
+    const shortLabels = ['8+ chars', 'A-Z', 'a-z', '0-9', 'Symbol'];
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.shield_rounded, size: 15, color: navy),
-              const SizedBox(width: 6),
-              const Flexible(
-                child: Text(
-                  'Password strength: ',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: navy,
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: satisfied / rules.length,
+                    minHeight: 4,
+                    backgroundColor: const Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation<Color>(strengthColor),
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 password.isEmpty
-                    ? '—'
+                    ? 'Strength'
                     : PasswordValidation.strengthLabel(password),
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: strengthColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: password.isEmpty
+                      ? const Color(0xFF94A3B8)
+                      : strengthColor,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              for (int i = 0; i < 5; i++) ...[
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: i < satisfied
-                          ? strengthColor
-                          : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-                if (i < 4) const SizedBox(width: 5),
-              ],
+              for (int i = 0; i < rules.length; i++)
+                _passwordRuleChip(shortLabels[i], rules[i].satisfied),
             ],
           ),
-          const SizedBox(height: 10),
-          for (int i = 0; i < rules.length; i += 2)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _passwordRuleItem(rules[i]),
-                  const SizedBox(width: 10),
-                  if (i + 1 < rules.length)
-                    _passwordRuleItem(rules[i + 1])
-                  else
-                    const Expanded(child: SizedBox.shrink()),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _passwordRuleItem(PasswordRule rule) {
-    return Expanded(
+  Widget _passwordRuleChip(String label, bool satisfied) {
+    const green = Color(0xFF059669);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: satisfied ? green.withValues(alpha: 0.12) : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: satisfied ? green : const Color(0xFFCBD5E1)),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            rule.satisfied
-                ? Icons.check_circle_rounded
+            satisfied
+                ? Icons.check_rounded
                 : Icons.radio_button_unchecked_rounded,
-            size: 15,
-            color: rule.satisfied
-                ? const Color(0xFF059669)
-                : const Color(0xFF94A3B8),
+            size: 12,
+            color: satisfied ? green : const Color(0xFF94A3B8),
           ),
-          const SizedBox(width: 5),
-          Expanded(
-            child: Text(
-              rule.label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: rule.satisfied ? FontWeight.w700 : FontWeight.w500,
-                color: rule.satisfied
-                    ? const Color(0xFF065F46)
-                    : const Color(0xFF64748B),
-              ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: satisfied ? FontWeight.w800 : FontWeight.w600,
+              color: satisfied
+                  ? const Color(0xFF065F46)
+                  : const Color(0xFF64748B),
             ),
           ),
         ],
@@ -1148,7 +1152,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: _tight ? 3 : 6),
         TextField(
           controller: controller,
           obscureText: obscureText,
@@ -1159,7 +1163,7 @@ class _LoginScreenState extends State<LoginScreen> {
             hintText: hint,
             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
             prefixIcon: Container(
-              margin: const EdgeInsets.all(8),
+              margin: EdgeInsets.all(_tight ? 5 : 8),
               decoration: BoxDecoration(
                 color: const Color(0xFFEBF3FA),
                 borderRadius: BorderRadius.circular(10),
@@ -1169,9 +1173,9 @@ class _LoginScreenState extends State<LoginScreen> {
             suffixIcon: suffixIcon,
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
-            contentPadding: const EdgeInsets.symmetric(
+            contentPadding: EdgeInsets.symmetric(
               horizontal: 16,
-              vertical: 15,
+              vertical: _tight ? 7 : (_compact ? 10 : 15),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),

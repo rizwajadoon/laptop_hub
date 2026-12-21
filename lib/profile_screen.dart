@@ -14,6 +14,9 @@ import 'my_orders_screen.dart';
 import 'notifications_screen.dart';
 import 'services/theme_controller.dart';
 import 'services/user_preferences.dart';
+import 'widgets/notification_bell.dart';
+import 'admin_dashboard_screen.dart';
+import 'services/marketplace_logic.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -415,6 +418,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 12),
 
+                  if (MarketplaceLogic.isAdminEmail(
+                    FirebaseAuth.instance.currentUser?.email,
+                  ))
+                    _buildOptionCard(
+                      icon: Icons.admin_panel_settings_rounded,
+                      title: 'Admin Dashboard',
+                      subtitle: 'Listings, orders and reports (admin only)',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AdminDashboardScreen(),
+                          ),
+                        );
+                      },
+                    ),
+
                   _buildOptionCard(
                     icon: Icons.laptop_rounded,
                     title: 'My Listings',
@@ -461,6 +481,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     subtitle: 'View latest updates and alerts',
+                    trailing: const NotificationBellButton(onDark: false),
                     onTap: () {
                       Navigator.push(
                         context,
@@ -706,6 +727,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String subtitle,
     required VoidCallback onTap,
     Color iconColor = navy,
+    Widget? trailing,
   }) {
     return Card(
       elevation: 2,
@@ -732,11 +754,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           subtitle,
           style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
-        trailing: const Icon(
-          Icons.arrow_forward_ios_rounded,
-          size: 14,
-          color: Colors.grey,
-        ),
+        trailing:
+            trailing ??
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: Colors.grey,
+            ),
         onTap: onTap,
       ),
     );
