@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
-import 'widgets/laptop_image.dart';
+import 'widgets/laptop_card_top.dart';
 import 'widgets/favourite_heart_button.dart';
 import 'laptop_detail_screen.dart';
 import 'add_product_screen.dart';
@@ -13,8 +13,6 @@ class MyListingsScreen extends StatelessWidget {
   const MyListingsScreen({super.key});
 
   static const Color navy = Color(0xFF173B63);
-  static const Color navyDark = Color(0xFF0D1B2A);
-  static const Color cyanNeon = Color(0xFF00E5FF);
 
   Future<void> _confirmDelete(BuildContext context, Laptop laptop) async {
     final confirmed = await showDialog<bool>(
@@ -315,7 +313,7 @@ class MyListingsScreen extends StatelessWidget {
                               crossAxisCount: 2,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
-                              mainAxisExtent: 275,
+                              mainAxisExtent: 291,
                             ),
                         itemBuilder: (context, index) {
                           final laptop = laptops[index];
@@ -340,81 +338,11 @@ class MyListingsScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Laptop Image Top Header
-                                Container(
-                                  height: 132,
-                                  width: double.infinity,
-                                  decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Color(0xFFF8FAFC),
-                                        Color(0xFFEEF2F6),
-                                      ],
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                    ),
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      Positioned(
-                                        top: 4,
-                                        left: 6,
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (laptop.badge != null)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 5,
-                                                      vertical: 1.5,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: navyDark.withValues(
-                                                    alpha: 0.85,
-                                                  ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(5),
-                                                ),
-                                                child: Text(
-                                                  laptop.badge!,
-                                                  style: const TextStyle(
-                                                    color: cyanNeon,
-                                                    fontSize: 8,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                      Center(
-                                        child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            6,
-                                            6,
-                                            6,
-                                            2,
-                                          ),
-                                          child: LaptopImageWidget(
-                                            imagePath: laptop.image,
-                                            imageBytes: laptop.imageBytes,
-                                            fit: BoxFit.contain,
-                                            width: double.infinity,
-                                            height: 104,
-                                            label: laptop.brand,
-                                          ),
-                                        ),
-                                      ),
-                                      // Heart after the image so taps reach it.
-                                      Positioned(
-                                        top: 4,
-                                        right: 6,
-                                        child: LaptopFavouriteButton(
-                                          laptop: laptop,
-                                        ),
-                                      ),
-                                    ],
+                                LaptopCardTop(
+                                  laptop: laptop,
+                                  heart: LaptopFavouriteButton(
+                                    laptop: laptop,
+                                    compact: true,
                                   ),
                                 ),
 

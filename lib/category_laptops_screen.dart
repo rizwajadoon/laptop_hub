@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models/laptop.dart';
 import 'models/laptop_repository.dart';
-import 'widgets/laptop_image.dart';
+import 'widgets/laptop_card_top.dart';
 import 'widgets/favourite_heart_button.dart';
 import 'services/user_preferences.dart';
 import 'laptop_detail_screen.dart';
@@ -26,9 +26,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
   final Set<String> _favouriteKeys = {};
 
   static const Color navy = Color(0xFF173B63);
-  static const Color navyDark = Color(0xFF0D1B2A);
   static const Color accentOrange = Color(0xFFFF6B00);
-  static const Color cyanNeon = Color(0xFF00E5FF);
 
   final List<Map<String, dynamic>> _categories = const [
     {'icon': Icons.stars_rounded, 'title': 'All'},
@@ -295,7 +293,7 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    mainAxisExtent: 252,
+                    mainAxisExtent: 268,
                   ),
                   itemBuilder: (context, index) {
                     final laptop = laptops[index];
@@ -318,124 +316,17 @@ class _CategoryLaptopsScreenState extends State<CategoryLaptopsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 132,
-                            width: double.infinity,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F6)],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
+                          LaptopCardTop(
+                            laptop: laptop,
+                            heart: FavouriteHeartButton(
+                              isFavourite: Favourites.isFavourite(
+                                _favouriteKeys,
+                                laptop,
                               ),
-                            ),
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  top: 6,
-                                  left: 6,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (laptop.isFlash)
-                                        Container(
-                                          margin: const EdgeInsets.only(
-                                            right: 4,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 5,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFFFF416C),
-                                                Color(0xFFFF4B2B),
-                                              ],
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              5,
-                                            ),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons
-                                                    .local_fire_department_rounded,
-                                                color: Colors.white,
-                                                size: 10,
-                                              ),
-                                              SizedBox(width: 2),
-                                              Text(
-                                                'FLASH',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 8,
-                                                  fontWeight: FontWeight.w900,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      if (laptop.badge != null)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: navyDark.withValues(
-                                              alpha: 0.85,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            laptop.badge!,
-                                            style: const TextStyle(
-                                              color: cyanNeon,
-                                              fontSize: 8.5,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      10,
-                                      8,
-                                      4,
-                                    ),
-                                    child: LaptopImageWidget(
-                                      imagePath: laptop.image,
-                                      imageBytes: laptop.imageBytes,
-                                      fit: BoxFit.contain,
-                                      width: double.infinity,
-                                      height: 104,
-                                      label: laptop.brand,
-                                    ),
-                                  ),
-                                ),
-                                // Heart after the image so taps reach it.
-                                Positioned(
-                                  top: 4,
-                                  right: 6,
-                                  child: FavouriteHeartButton(
-                                    isFavourite: Favourites.isFavourite(
-                                      _favouriteKeys,
-                                      laptop,
-                                    ),
-                                    onToggle: () => _toggleFavourite(laptop),
-                                  ),
-                                ),
-                              ],
+                              onToggle: () => _toggleFavourite(laptop),
                             ),
                           ),
+
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                             child: Column(

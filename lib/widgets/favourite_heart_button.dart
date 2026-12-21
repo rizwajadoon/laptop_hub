@@ -95,7 +95,14 @@ class FavouriteHeartButton extends StatelessWidget {
 class LaptopFavouriteButton extends StatefulWidget {
   final Laptop laptop;
 
-  const LaptopFavouriteButton({super.key, required this.laptop});
+  /// Compact: bare 36px heart for card rows (no app-bar padding/centering).
+  final bool compact;
+
+  const LaptopFavouriteButton({
+    super.key,
+    required this.laptop,
+    this.compact = false,
+  });
 
   @override
   State<LaptopFavouriteButton> createState() => _LaptopFavouriteButtonState();
@@ -136,6 +143,12 @@ class _LaptopFavouriteButtonState extends State<LaptopFavouriteButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return FavouriteHeartButton(
+        isFavourite: _loaded && _isFavourite,
+        onToggle: _toggle,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: Center(

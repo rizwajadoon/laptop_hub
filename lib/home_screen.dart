@@ -6,6 +6,7 @@ import 'models/laptop_repository.dart';
 import 'services/laptop_filter.dart';
 import 'services/user_preferences.dart';
 import 'widgets/laptop_image.dart';
+import 'widgets/laptop_card_top.dart';
 import 'widgets/favourite_heart_button.dart';
 import 'cart_screen.dart';
 import 'widgets/notification_bell.dart';
@@ -189,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 132,
+          height: 158,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: recent.length,
@@ -216,27 +217,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Stack(
+                      Row(
                         children: [
-                          Center(
-                            child: LaptopImageWidget(
-                              imagePath: laptop.image,
-                              imageBytes: laptop.imageBytes,
-                              fit: BoxFit.contain,
-                              height: 58,
-                              width: double.infinity,
-                              label: laptop.brand,
+                          Expanded(
+                            child: Wrap(
+                              spacing: 4,
+                              children: [
+                                if (laptop.isFlash)
+                                  const LaptopBadgeChip(
+                                    label: 'FLASH',
+                                    isFlash: true,
+                                  ),
+                                if (laptop.badge != null &&
+                                    laptop.badge!.trim().isNotEmpty)
+                                  LaptopBadgeChip(label: laptop.badge!),
+                              ],
                             ),
                           ),
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: FavouriteHeartButton(
-                              isFavourite: _isFavourite(laptop),
-                              onToggle: () => _toggleFavorite(laptop),
-                            ),
+                          FavouriteHeartButton(
+                            isFavourite: _isFavourite(laptop),
+                            onToggle: () => _toggleFavorite(laptop),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LaptopImageWidget(
+                          imagePath: laptop.image,
+                          imageBytes: laptop.imageBytes,
+                          fit: BoxFit.cover,
+                          height: 52,
+                          width: double.infinity,
+                          label: laptop.brand,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -1528,7 +1542,7 @@ class _HomeScreenState extends State<HomeScreen> {
             : 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: 252,
+        mainAxisExtent: 268,
       ),
       itemBuilder: (context, index) {
         final laptop = laptops[index];
@@ -1552,112 +1566,12 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Laptop Top Header Image Container
-              Container(
-                height: 132,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F6)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: Stack(
-                  children: [
-                    // Badge Tag (Left top)
-                    Positioned(
-                      top: 4,
-                      left: 6,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (laptop.isFlash)
-                            Container(
-                              margin: const EdgeInsets.only(right: 4),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFF416C),
-                                    Color(0xFFFF4B2B),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.local_fire_department_rounded,
-                                    color: Colors.white,
-                                    size: 9,
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'FLASH',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 7.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          if (laptop.badge != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: navyDark.withValues(alpha: 0.85),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                laptop.badge!,
-                                style: const TextStyle(
-                                  color: cyanNeon,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-
-                    // Product Image (Larger & Centered, BoxFit.contain)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                        child: LaptopImageWidget(
-                          imagePath: laptop.image,
-                          imageBytes: laptop.imageBytes,
-                          fit: BoxFit.contain,
-                          width: double.infinity,
-                          height: 120,
-                          label: laptop.brand,
-                        ),
-                      ),
-                    ),
-
-                    // Favorite Heart Button (Right top) — MUST stay after
-                    // the image in the Stack so the full-width image does
-                    // not cover its tap area.
-                    Positioned(
-                      top: 4,
-                      right: 6,
-                      child: FavouriteHeartButton(
-                        isFavourite: isFav,
-                        onToggle: () => _toggleFavorite(laptop),
-                      ),
-                    ),
-                  ],
+              // Badges + heart in a row above the cover image.
+              LaptopCardTop(
+                laptop: laptop,
+                heart: FavouriteHeartButton(
+                  isFavourite: isFav,
+                  onToggle: () => _toggleFavorite(laptop),
                 ),
               ),
 
@@ -1848,22 +1762,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             children: [
               // Image Thumbnail
-              Container(
-                width: 110,
-                height: 105,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.horizontal(
-                    left: Radius.circular(16),
-                  ),
+              ClipRRect(
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(16),
                 ),
-                padding: const EdgeInsets.all(8),
                 child: LaptopImageWidget(
                   imagePath: laptop.image,
                   imageBytes: laptop.imageBytes,
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  width: 110,
+                  height: 118,
                   label: laptop.brand,
                 ),
               ),
@@ -1905,6 +1813,24 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      if (laptop.isFlash ||
+                          (laptop.badge != null &&
+                              laptop.badge!.trim().isNotEmpty)) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            if (laptop.isFlash)
+                              const LaptopBadgeChip(
+                                label: 'FLASH',
+                                isFlash: true,
+                              ),
+                            if (laptop.badge != null &&
+                                laptop.badge!.trim().isNotEmpty)
+                              LaptopBadgeChip(label: laptop.badge!),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       if (laptop.originalPrice != null)
                         Row(

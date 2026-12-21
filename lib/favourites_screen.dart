@@ -102,18 +102,14 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(12),
-                        leading: Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          padding: const EdgeInsets.all(5),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
                           child: LaptopImageWidget(
                             imagePath: laptop.image,
                             imageBytes: laptop.imageBytes,
-                            fit: BoxFit.contain,
+                            fit: BoxFit.cover,
+                            width: 64,
+                            height: 64,
                             iconSize: 32,
                             label: laptop.brand,
                           ),
